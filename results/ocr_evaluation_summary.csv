@@ -1,3 +1,4 @@
 profile,samples,average_raw_cer,average_normalized_cer,raw_exact_match_percent,normalized_exact_match_percent,average_analysis_seconds,average_total_seconds
 baseline,134,0.344627,0.218036,20.15,37.31,0.899,0.935
 large,134,0.124514,0.053673,32.09,67.16,8.902,8.957
+paddle,134,0.166418,0.07563,33.58,78.36,4.679,4.752
