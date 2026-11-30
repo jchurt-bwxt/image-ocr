@@ -193,11 +193,14 @@ class OCRApp:
         self.profile_combo.grid(row=1, column=1, sticky="ew", padx=(0, 16), pady=(8, 0))
         ttk.Label(
             options,
-            text=("Qwen3-VL, Florence-2, and comparisons use English on CPU. "
-                  "Qwen3-VL needs a local model folder and llama.cpp (see README). "
-                  "The vision OCR limit applies after model startup."),
-            wraplength=1100,
-        ).grid(row=2, column=0, columnspan=6, sticky="w", pady=(8, 0))
+            text=("Qwen3-VL and Florence-2 use CPU and are configured for English. "
+                  "See the README for Qwen model files and the llama.cpp CPU download."),
+            wraplength=720,
+        ).grid(row=2, column=0, columnspan=4, sticky="w", pady=(8, 0))
+        self.llama_server_button = ttk.Button(
+            options, text="Locate llama-server…", command=self._locate_llama_server
+        )
+        self.llama_server_button.grid(row=2, column=4, columnspan=2, sticky="e", pady=(8, 0))
 
         main = ttk.Panedwindow(outer, orient="horizontal")
         main.pack(fill="both", expand=True)
@@ -332,7 +335,7 @@ class OCRApp:
         
         mode = MODES[self.mode.get()]
         normal = "disabled" if self.busy else "normal"
-        for widget in (self.add_button, self.language_entry, self.remove_button, self.clear_button):
+        for widget in (self.add_button, self.language_entry, self.remove_button, self.clear_button, self.llama_server_button):
             widget.configure(state=normal)
         self.mode_combo.configure(state="disabled" if self.busy else "readonly")
         self.profile_combo.configure(state="disabled" if self.busy else "readonly")
@@ -349,6 +352,23 @@ class OCRApp:
         ))
         self.export_button.configure(state="normal" if can_export else "disabled")
         self.copy_button.configure(state="normal" if available else "disabled")
+
+    def _locate_llama_server(self) -> None:
+        from qwen_ocr import LLAMA_SERVER_FILENAME, save_server_executable
+
+        filename = filedialog.askopenfilename(
+            parent=self.root,
+            title=f"Locate {LLAMA_SERVER_FILENAME}",
+            filetypes=[("llama.cpp server", LLAMA_SERVER_FILENAME), ("All files", "*")],
+        )
+        if not filename:
+            return
+        try:
+            save_server_executable(filename)
+        except (OSError, ValueError) as exc:
+            messagebox.showerror("Could not set up Qwen3-VL", str(exc), parent=self.root)
+            return
+        self.status.set("llama-server location saved. Select Qwen3-VL and run analysis.")
 
     def _add_files(self) -> None:
         paths = filedialog.askopenfilenames(

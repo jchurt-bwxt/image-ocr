@@ -24,6 +24,7 @@ GGUF_REVISION = "f54435e6cc31258f04b0969105c3f6badb197931"
 MODEL_FILE = "Qwen3VL-30B-A3B-Instruct-Q4_K_M.gguf"
 PROJECTOR_FILE = "mmproj-Qwen3VL-30B-A3B-Instruct-Q8_0.gguf"
 DEFAULT_MODEL_DIRECTORY = Path(__file__).resolve().parent / "models" / "qwen3-vl-30b-a3b-instruct"
+LLAMA_SERVER_FILENAME = "llama-server.exe" if os.name == "nt" else "llama-server"
 HOST = "127.0.0.1"
 MAX_IMAGE_EDGE = 2048
 MAX_IMAGE_TOKENS = 1024
@@ -78,15 +79,57 @@ def model_files() -> tuple[Path, Path]:
     return files
 
 
+def _server_path_file() -> Path:
+    if os.name == "nt":
+        directory = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "ImageOCR"
+    else:
+        directory = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "image-ocr"
+    return directory / "llama-server-path.txt"
+
+
+def save_server_executable(filename: str) -> Path:
+    """Remember the file selected by the user for desktop and CLI launches."""
+    path = Path(filename).expanduser()
+    if path.name.casefold() != LLAMA_SERVER_FILENAME.casefold() or not path.is_file():
+        raise ValueError(f"Select {LLAMA_SERVER_FILENAME} from the extracted llama.cpp CPU archive.")
+    path = path.resolve()
+    setting = _server_path_file()
+    setting.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=setting.parent) as directory:
+        temporary = Path(directory) / setting.name
+        temporary.write_text(str(path) + "\n", encoding="utf-8")
+        temporary.replace(setting)
+    return path
+
+
 def server_executable() -> str:
-    override = os.environ.get("IMAGE_OCR_LLAMA_SERVER")
-    executable = Path(override).expanduser().resolve() if override else shutil.which("llama-server")
-    if not executable or not Path(executable).is_file():
-        raise RuntimeError(
-            "Qwen3-VL requires llama-server from a llama.cpp CPU build. "
-            "Add its folder to PATH or set IMAGE_OCR_LLAMA_SERVER to the full executable path. See the README."
-        )
-    return str(executable)
+    try:
+        saved = _server_path_file().read_text(encoding="utf-8").strip()
+    except (OSError, UnicodeError):
+        saved = ""
+
+    unavailable = []
+    for candidate in (saved, os.environ.get("IMAGE_OCR_LLAMA_SERVER")):
+        if not candidate:
+            continue
+        path = Path(candidate.strip().strip('"')).expanduser()
+        if path.is_dir():
+            path /= LLAMA_SERVER_FILENAME
+        if path.is_file():
+            return str(path.resolve())
+        unavailable.append(str(path))
+    on_path = shutil.which(LLAMA_SERVER_FILENAME)
+    if on_path:
+        return str(Path(on_path).resolve())
+
+    detail = "\n\nCould not find: " + ", ".join(unavailable) if unavailable else ""
+    raise RuntimeError(
+        f"Qwen3-VL could not find {LLAMA_SERVER_FILENAME}. "
+        "Extract the llama.cpp CPU archive linked in the README. Keep the executable and its bundled libraries together. "
+        f"In Analysis settings, click Locate llama-server… and select {LLAMA_SERVER_FILENAME}. "
+        "For PowerShell or the CLI, set IMAGE_OCR_LLAMA_SERVER to the full executable path."
+        + detail
+    )
 
 
 def _polygon(box, size):

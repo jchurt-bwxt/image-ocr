@@ -34,7 +34,11 @@ The app runs Qwen's [Qwen3-VL-30B-A3B-Instruct](https://huggingface.co/Qwen/Qwen
 
 1. Extract the [llama.cpp Windows CPU x64 archive](https://github.com/ggml-org/llama.cpp/releases/download/b12864/llama-b12864-bin-win-cpu-x64.zip). Keep `llama-server.exe` and its DLLs together. Linux and macOS users can use the corresponding CPU build from [the same release](https://github.com/ggml-org/llama.cpp/releases/tag/b12864).
 2. Download [Qwen3VL-30B-A3B-Instruct-Q4_K_M.gguf](https://huggingface.co/Qwen/Qwen3-VL-30B-A3B-Instruct-GGUF/resolve/f54435e6cc31258f04b0969105c3f6badb197931/Qwen3VL-30B-A3B-Instruct-Q4_K_M.gguf) and [mmproj-Qwen3VL-30B-A3B-Instruct-Q8_0.gguf](https://huggingface.co/Qwen/Qwen3-VL-30B-A3B-Instruct-GGUF/resolve/f54435e6cc31258f04b0969105c3f6badb197931/mmproj-Qwen3VL-30B-A3B-Instruct-Q8_0.gguf). Save both under `models/qwen3-vl-30b-a3b-instruct/` in the repository or pick another folder and set `IMAGE_OCR_QWEN_MODEL_DIR`. Use the original filenames.
-3. Launch from PowerShell using the paths where you extracted the executable and saved the weights.
+3. Open the app. In **Analysis settings**, click **Locate llama-server…** and select the extracted `llama-server.exe`. The app remembers this file for future launches. Select **Qwen3-VL 30B-A3B Instruct (CPU)** and run analysis.
+
+If the app reports that it could not find `llama-server.exe`, extract the entire CPU archive to a folder, then select the executable from that folder. Keep the DLLs next to it. You can check the extracted program from PowerShell with `& "C:\Tools\llama.cpp\llama-server.exe" --version`. Use your actual extraction path.
+
+You can also configure and launch the app from PowerShell.
 
 ```powershell
 $env:IMAGE_OCR_LLAMA_SERVER = "C:\Tools\llama.cpp\llama-server.exe"
@@ -42,7 +46,7 @@ $env:IMAGE_OCR_QWEN_MODEL_DIR = "C:\Models\qwen3-vl-30b-a3b-instruct"
 .\.venv\Scripts\python.exe image_ocr_main.py
 ```
 
-Omit the executable setting if `llama-server` is on your PATH. Omit the model folder setting if you used the repository folder in step 2. PowerShell settings apply to processes launched from that session.
+The app uses the saved executable if it still exists, then `IMAGE_OCR_LLAMA_SERVER`, then the executable on PATH. Omit the model folder setting if you used the repository folder in step 2. Launch the app from the same PowerShell session to use its temporary settings.
 
 Select **Qwen3-VL 30B-A3B Instruct (CPU)** in the GUI or pass `--ocr-profile qwen`. The app starts and stops its own llama.cpp process. The image stays on your computer. A complete local GGUF setup works without internet access.
 

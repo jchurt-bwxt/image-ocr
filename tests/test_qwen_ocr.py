@@ -34,9 +34,36 @@ class QwenSetupTests(unittest.TestCase):
             self.assertEqual(qwen_ocr.model_files(), (model.resolve(), projector.resolve()))
 
     def test_missing_executable_points_to_windows_setup(self):
-        with patch.dict("os.environ", {"IMAGE_OCR_LLAMA_SERVER": ""}), patch("qwen_ocr.shutil.which", return_value=None):
-            with self.assertRaisesRegex(RuntimeError, "IMAGE_OCR_LLAMA_SERVER"):
+        with tempfile.TemporaryDirectory() as directory, patch.dict(
+            "os.environ", {"IMAGE_OCR_LLAMA_SERVER": ""}
+        ), patch("qwen_ocr.shutil.which", return_value=None), patch(
+            "qwen_ocr._server_path_file", return_value=Path(directory) / "setting.txt"
+        ):
+            with self.assertRaisesRegex(RuntimeError, "Locate llama-server"):
                 qwen_ocr.QwenOCRReader()
+
+    def test_selected_executable_is_saved_and_replaces_a_stale_choice(self):
+        with tempfile.TemporaryDirectory(prefix="Qwen setup ") as directory:
+            root = Path(directory)
+            setting = root / "profile" / "llama-server-path.txt"
+            setting.parent.mkdir()
+            setting.write_text(str(root / "unavailable" / "llama-server"), encoding="utf-8")
+            old = root / "old" / qwen_ocr.LLAMA_SERVER_FILENAME
+            old.parent.mkdir()
+            old.touch()
+            selected = root / "Extracted CPU build" / qwen_ocr.LLAMA_SERVER_FILENAME
+            selected.parent.mkdir()
+            selected.touch()
+            with patch("qwen_ocr._server_path_file", return_value=setting), patch.dict(
+                "os.environ", {"IMAGE_OCR_LLAMA_SERVER": str(old.parent)}
+            ):
+                self.assertEqual(qwen_ocr.server_executable(), str(old.resolve()))
+                with self.assertRaisesRegex(ValueError, "extracted llama.cpp CPU archive"):
+                    qwen_ocr.save_server_executable(str(selected.parent))
+                qwen_ocr.save_server_executable(str(selected))
+                self.assertEqual(qwen_ocr.server_executable(), str(selected.resolve()))
+                selected.unlink()
+                self.assertEqual(qwen_ocr.server_executable(), str(old.resolve()))
 
 
 class QwenResponseTests(unittest.TestCase):

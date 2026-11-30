@@ -202,7 +202,7 @@ class SettingsTests(unittest.TestCase):
         app.busy, app.items = True, {}
         app.stop_event = threading.Event()
         app._selected = Mock(return_value=(None, None))
-        for name in ("add_button", "language_entry", "remove_button", "clear_button", "mode_combo", "profile_combo", "device_combo", "area_entry", "budget_entry", "analyze_button", "compare_button", "stop_button", "export_button", "copy_button", "export_all_button"):
+        for name in ("add_button", "language_entry", "remove_button", "clear_button", "mode_combo", "profile_combo", "device_combo", "area_entry", "budget_entry", "analyze_button", "compare_button", "stop_button", "export_button", "copy_button", "export_all_button", "llama_server_button"):
             setattr(app, name, Mock())
         app._set_controls()
         app.profile_combo.configure.assert_called_once_with(state="disabled")
