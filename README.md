@@ -33,8 +33,12 @@ Florence downloads approximately **1.54 GB** of weights on first use and used ab
 The app runs Qwen's [Qwen3-VL-30B-A3B-Instruct](https://huggingface.co/Qwen/Qwen3-VL-30B-A3B-Instruct) using its [official GGUF release](https://huggingface.co/Qwen/Qwen3-VL-30B-A3B-Instruct-GGUF/tree/f54435e6cc31258f04b0969105c3f6badb197931) on CPU. The two files total about **19.3 GB**. Plan for **32 GB system RAM** and **25 GB free disk space** as a starting point. CPU processing time depends on the image and computer. Some images may reach the time limit on an i5.
 
 1. Extract the [llama.cpp Windows CPU x64 archive](https://github.com/ggml-org/llama.cpp/releases/download/b12864/llama-b12864-bin-win-cpu-x64.zip). Keep `llama-server.exe` and its DLLs together. Linux and macOS users can use the corresponding CPU build from [the same release](https://github.com/ggml-org/llama.cpp/releases/tag/b12864).
-2. Download [Qwen3VL-30B-A3B-Instruct-Q4_K_M.gguf](https://huggingface.co/Qwen/Qwen3-VL-30B-A3B-Instruct-GGUF/resolve/f54435e6cc31258f04b0969105c3f6badb197931/Qwen3VL-30B-A3B-Instruct-Q4_K_M.gguf) and [mmproj-Qwen3VL-30B-A3B-Instruct-Q8_0.gguf](https://huggingface.co/Qwen/Qwen3-VL-30B-A3B-Instruct-GGUF/resolve/f54435e6cc31258f04b0969105c3f6badb197931/mmproj-Qwen3VL-30B-A3B-Instruct-Q8_0.gguf). Save both under `models/qwen3-vl-30b-a3b-instruct/` in the repository or pick another folder and set `IMAGE_OCR_QWEN_MODEL_DIR`. Use the original filenames.
-3. Open the app. In **Analysis settings**, click **Locate llama-server…** and select the extracted `llama-server.exe`. The app remembers this file for future launches. Select **Qwen3-VL 30B-A3B Instruct (CPU)** and run analysis.
+2. Save both official GGUF downloads in the same folder with their original filenames. The default folder is `models/qwen3-vl-30b-a3b-instruct/` inside the repository.
+   - Model weights (18.6 GB) — [Qwen3VL-30B-A3B-Instruct-Q4_K_M.gguf](https://huggingface.co/Qwen/Qwen3-VL-30B-A3B-Instruct-GGUF/resolve/f54435e6cc31258f04b0969105c3f6badb197931/Qwen3VL-30B-A3B-Instruct-Q4_K_M.gguf)
+   - Vision projector (712 MB) — [mmproj-Qwen3VL-30B-A3B-Instruct-Q8_0.gguf](https://huggingface.co/Qwen/Qwen3-VL-30B-A3B-Instruct-GGUF/resolve/f54435e6cc31258f04b0969105c3f6badb197931/mmproj-Qwen3VL-30B-A3B-Instruct-Q8_0.gguf)
+3. Open the app. In **Analysis settings**, use **Locate llama-server…** to select the extracted executable and **Locate Qwen model folder…** to select the folder containing both GGUF files. The app remembers both locations for future launches. Select **Qwen3-VL 30B-A3B Instruct (CPU)** and run analysis.
+
+If you see **Missing Qwen3-VL files** and already downloaded the two files, use **Locate Qwen model folder…** to select their actual folder. Check that each download has completed and that its name matches step 2.
 
 If the app reports that it could not find `llama-server.exe`, extract the entire CPU archive to a folder, then select the executable from that folder. Keep the DLLs next to it. You can check the extracted program from PowerShell with `& "C:\Tools\llama.cpp\llama-server.exe" --version`. Use your actual extraction path.
 
@@ -46,7 +50,7 @@ $env:IMAGE_OCR_QWEN_MODEL_DIR = "C:\Models\qwen3-vl-30b-a3b-instruct"
 .\.venv\Scripts\python.exe image_ocr_main.py
 ```
 
-The app uses the saved executable if it still exists, then `IMAGE_OCR_LLAMA_SERVER`, then the executable on PATH. Omit the model folder setting if you used the repository folder in step 2. Launch the app from the same PowerShell session to use its temporary settings.
+The app tries the saved locations first, then the environment variables above, then PATH for the executable or the repository's default model folder. Launch the app from the same PowerShell session to use its temporary settings.
 
 Select **Qwen3-VL 30B-A3B Instruct (CPU)** in the GUI or pass `--ocr-profile qwen`. The app starts and stops its own llama.cpp process. The image stays on your computer. A complete local GGUF setup works without internet access.
 

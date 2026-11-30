@@ -21,6 +21,8 @@ class QwenSetupTests(unittest.TestCase):
     def test_local_model_requires_binary_weights_and_matching_vision_file(self):
         with tempfile.TemporaryDirectory(prefix="Image OCR ") as directory, patch.dict(
             "os.environ", {"IMAGE_OCR_QWEN_MODEL_DIR": directory}
+        ), patch("qwen_ocr._settings_directory", return_value=Path(directory) / "settings"), patch(
+            "qwen_ocr.DEFAULT_MODEL_DIRECTORY", Path(directory) / "default"
         ):
             model = Path(directory) / qwen_ocr.MODEL_FILE
             projector = Path(directory) / qwen_ocr.PROJECTOR_FILE
@@ -32,6 +34,27 @@ class QwenSetupTests(unittest.TestCase):
                 qwen_ocr.model_files()
             projector.write_bytes(b"GGUF")
             self.assertEqual(qwen_ocr.model_files(), (model.resolve(), projector.resolve()))
+
+    def test_saves_valid_folder_and_keeps_it_when_an_incomplete_folder_is_selected(self):
+        with tempfile.TemporaryDirectory(prefix="Qwen folder ") as directory:
+            root = Path(directory)
+            saved = root / "GGUF files"
+            fallback = root / "Default model"
+            incomplete = root / "Partial download"
+            for folder in (saved, fallback, incomplete):
+                folder.mkdir()
+                (folder / qwen_ocr.MODEL_FILE).write_bytes(b"GGUF")
+            for folder in (saved, fallback):
+                (folder / qwen_ocr.PROJECTOR_FILE).write_bytes(b"GGUF")
+            with patch("qwen_ocr._settings_directory", return_value=root / "settings"), patch(
+                "qwen_ocr.DEFAULT_MODEL_DIRECTORY", fallback
+            ), patch.dict("os.environ", {"IMAGE_OCR_QWEN_MODEL_DIR": ""}):
+                self.assertEqual(qwen_ocr.save_model_directory(str(saved)), saved.resolve())
+                with self.assertRaisesRegex(RuntimeError, qwen_ocr.PROJECTOR_FILE):
+                    qwen_ocr.save_model_directory(str(incomplete))
+                self.assertEqual(tuple(path.parent for path in qwen_ocr.model_files()), (saved.resolve(),) * 2)
+                (saved / qwen_ocr.PROJECTOR_FILE).unlink()
+                self.assertEqual(tuple(path.parent for path in qwen_ocr.model_files()), (fallback.resolve(),) * 2)
 
     def test_missing_executable_points_to_windows_setup(self):
         with tempfile.TemporaryDirectory() as directory, patch.dict(

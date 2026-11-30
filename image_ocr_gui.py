@@ -191,16 +191,17 @@ class OCRApp:
             options, textvariable=self.ocr_profile, values=[PROFILE_LABELS[key] for key in OCR_PROFILES], state="readonly", width=38
         )
         self.profile_combo.grid(row=1, column=1, sticky="ew", padx=(0, 16), pady=(8, 0))
-        ttk.Label(
-            options,
-            text=("Qwen3-VL and Florence-2 use CPU and are configured for English. "
-                  "See the README for Qwen model files and the llama.cpp CPU download."),
-            wraplength=720,
-        ).grid(row=2, column=0, columnspan=4, sticky="w", pady=(8, 0))
+        qwen_setup = ttk.Frame(options)
+        qwen_setup.grid(row=2, column=0, columnspan=6, sticky="ew", pady=(8, 0))
+        ttk.Label(qwen_setup, text="Qwen3-VL setup").pack(side="left", padx=(0, 8))
         self.llama_server_button = ttk.Button(
-            options, text="Locate llama-server…", command=self._locate_llama_server
+            qwen_setup, text="Locate llama-server…", command=self._locate_llama_server
         )
-        self.llama_server_button.grid(row=2, column=4, columnspan=2, sticky="e", pady=(8, 0))
+        self.llama_server_button.pack(side="left", padx=(0, 8))
+        self.qwen_model_folder_button = ttk.Button(
+            qwen_setup, text="Locate Qwen model folder…", command=self._locate_qwen_model_folder
+        )
+        self.qwen_model_folder_button.pack(side="left")
 
         main = ttk.Panedwindow(outer, orient="horizontal")
         main.pack(fill="both", expand=True)
@@ -335,7 +336,8 @@ class OCRApp:
         
         mode = MODES[self.mode.get()]
         normal = "disabled" if self.busy else "normal"
-        for widget in (self.add_button, self.language_entry, self.remove_button, self.clear_button, self.llama_server_button):
+        for widget in (self.add_button, self.language_entry, self.remove_button, self.clear_button,
+                       self.llama_server_button, self.qwen_model_folder_button):
             widget.configure(state=normal)
         self.mode_combo.configure(state="disabled" if self.busy else "readonly")
         self.profile_combo.configure(state="disabled" if self.busy else "readonly")
@@ -369,6 +371,21 @@ class OCRApp:
             messagebox.showerror("Could not set up Qwen3-VL", str(exc), parent=self.root)
             return
         self.status.set("llama-server location saved. Select Qwen3-VL and run analysis.")
+
+    def _locate_qwen_model_folder(self) -> None:
+        from qwen_ocr import save_model_directory
+
+        folder = filedialog.askdirectory(
+            parent=self.root, title="Select the folder containing both Qwen GGUF files", mustexist=True
+        )
+        if not folder:
+            return
+        try:
+            saved = save_model_directory(folder)
+        except (OSError, RuntimeError) as exc:
+            messagebox.showerror("Could not set up Qwen3-VL", str(exc), parent=self.root)
+            return
+        self.status.set(f"Qwen model folder saved: {saved}")
 
     def _add_files(self) -> None:
         paths = filedialog.askopenfilenames(

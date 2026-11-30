@@ -63,15 +63,11 @@ OCR_SCHEMA = {
 }
 
 
-def model_files() -> tuple[Path, Path]:
-    directory = Path(os.environ.get("IMAGE_OCR_QWEN_MODEL_DIR") or DEFAULT_MODEL_DIRECTORY).expanduser().resolve()
+def _files_in_directory(directory: Path) -> tuple[Path, Path]:
     files = directory / MODEL_FILE, directory / PROJECTOR_FILE
     missing = [path.name for path in files if not path.is_file()]
     if missing:
-        raise RuntimeError(
-            f"Missing Qwen3-VL files in {directory}: {', '.join(missing)}. "
-            "Download both GGUF files listed in the README and set IMAGE_OCR_QWEN_MODEL_DIR to their folder."
-        )
+        raise RuntimeError(f"Missing Qwen3-VL files in {directory}: {', '.join(missing)}.")
     for path in files:
         with path.open("rb") as handle:
             if handle.read(4) != b"GGUF":
@@ -79,12 +75,61 @@ def model_files() -> tuple[Path, Path]:
     return files
 
 
-def _server_path_file() -> Path:
+def _settings_directory() -> Path:
     if os.name == "nt":
-        directory = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "ImageOCR"
-    else:
-        directory = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "image-ocr"
-    return directory / "llama-server-path.txt"
+        return Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "ImageOCR"
+    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "image-ocr"
+
+
+def _read_path(setting: Path) -> str:
+    try:
+        return setting.read_text(encoding="utf-8").strip()
+    except (OSError, UnicodeError):
+        return ""
+
+
+def _write_path(setting: Path, path: Path) -> None:
+    setting.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=setting.parent) as directory:
+        temporary = Path(directory) / setting.name
+        temporary.write_text(str(path) + "\n", encoding="utf-8")
+        temporary.replace(setting)
+
+
+def _model_directory_file() -> Path:
+    return _settings_directory() / "qwen-model-directory.txt"
+
+
+def save_model_directory(folder: str) -> Path:
+    """Persist a folder only after it contains both required GGUF files."""
+    directory = Path(folder).expanduser().resolve()
+    _files_in_directory(directory)
+    _write_path(_model_directory_file(), directory)
+    return directory
+
+
+def model_files() -> tuple[Path, Path]:
+    candidates = (
+        _read_path(_model_directory_file()),
+        os.environ.get("IMAGE_OCR_QWEN_MODEL_DIR"),
+        str(DEFAULT_MODEL_DIRECTORY),
+    )
+    errors = []
+    for candidate in dict.fromkeys(filter(None, candidates)):
+        try:
+            return _files_in_directory(Path(candidate).expanduser().resolve())
+        except (OSError, RuntimeError) as exc:
+            errors.append(str(exc))
+    raise RuntimeError(
+        "\n\n".join(errors)
+        + "\n\nUse the two GGUF download links in the README. Keep both files in the same folder "
+          "with their original filenames. Then click Locate Qwen model folder… in Analysis settings. "
+          "For the CLI, you can also set IMAGE_OCR_QWEN_MODEL_DIR to that folder."
+    )
+
+
+def _server_path_file() -> Path:
+    return _settings_directory() / "llama-server-path.txt"
 
 
 def save_server_executable(filename: str) -> Path:
@@ -93,21 +138,12 @@ def save_server_executable(filename: str) -> Path:
     if path.name.casefold() != LLAMA_SERVER_FILENAME.casefold() or not path.is_file():
         raise ValueError(f"Select {LLAMA_SERVER_FILENAME} from the extracted llama.cpp CPU archive.")
     path = path.resolve()
-    setting = _server_path_file()
-    setting.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=setting.parent) as directory:
-        temporary = Path(directory) / setting.name
-        temporary.write_text(str(path) + "\n", encoding="utf-8")
-        temporary.replace(setting)
+    _write_path(_server_path_file(), path)
     return path
 
 
 def server_executable() -> str:
-    try:
-        saved = _server_path_file().read_text(encoding="utf-8").strip()
-    except (OSError, UnicodeError):
-        saved = ""
-
+    saved = _read_path(_server_path_file())
     unavailable = []
     for candidate in (saved, os.environ.get("IMAGE_OCR_LLAMA_SERVER")):
         if not candidate:
