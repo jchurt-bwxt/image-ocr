@@ -106,7 +106,7 @@ class WorkerTests(unittest.TestCase):
         run.side_effect = analyze
         self.app._worker([("one", Path("a.png")), ("two", Path("b.png"))], self.options, compare=True)
         self.assertEqual(order, [(p, f) for p in OCR_PROFILES for f in ("a.png", "b.png")])
-        self.assertEqual(self.events()[-1], ("complete", {"ok": 6, "error": 0, "timeout": 0}, False))
+        self.assertEqual(self.events()[-1], ("complete", {"ok": 2 * len(OCR_PROFILES), "error": 0, "timeout": 0}, False))
         self.app.engine.close.assert_called_once()
 
 
@@ -150,8 +150,8 @@ class ResultTests(unittest.TestCase):
             app._export()
         report = save.call_args.args[1]
         self.assertEqual([r["profile"] for r in report["models"]], list(OCR_PROFILES))
-        self.assertEqual(report["models"][-1]["status"], "timeout")
-        self.assertEqual(report["wall_seconds"], 12)
+        self.assertEqual({row["profile"]: row["status"] for row in report["models"]}["large"], "timeout")
+        self.assertEqual(report["wall_seconds"], 4 * len(OCR_PROFILES))
 
     def test_copy_uses_active_result(self):
         app = OCRApp.__new__(OCRApp)
@@ -170,9 +170,9 @@ class SettingsTests(unittest.TestCase):
             setattr(app, name, variable)
         return app
 
-    def test_only_geometry_modes_and_three_profiles(self):
+    def test_only_geometry_modes_and_four_profiles(self):
         self.assertEqual(set(MODES.values()), {"all", "rectangles", "triangles"})
-        self.assertEqual(tuple(OCR_PROFILES), ("baseline", "qwen", "large"))
+        self.assertEqual(tuple(OCR_PROFILES), ("baseline", "qwen", "large", "paddle"))
         self.assertEqual(self.app()._options().ocr_profile, "baseline")
         self.assertEqual(self.app("qwen")._options().ocr_profile, "qwen")
         self.assertEqual(self.app("large")._options().large_max_seconds, 120)
@@ -183,7 +183,7 @@ class SettingsTests(unittest.TestCase):
         self.assertEqual(options.device, "cuda")
 
     def test_qwen_florence_and_compare_require_english_cpu(self):
-        for profile in ("qwen", "large"):
+        for profile in ("qwen", "large", "paddle"):
             with self.subTest(profile=profile):
                 with self.assertRaisesRegex(ValueError, "baseline"):
                     self.app(profile, "fr")._options()

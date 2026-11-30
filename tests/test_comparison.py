@@ -48,8 +48,8 @@ class ComparisonTests(unittest.TestCase):
         engine.analyze.side_effect = analyze
         report = compare_image(Image.new("RGB", (40, 30)), AnalysisOptions(), engine, progress=lambda _: None)
         self.assertEqual(tuple(seen), OCR_PROFILES)
-        self.assertEqual(devices, ["cpu", "cpu", "cpu"])
-        self.assertEqual([row["status"] for row in report["models"]], ["ok", "error", "ok"])
+        self.assertEqual(devices, ["cpu"] * len(OCR_PROFILES))
+        self.assertEqual([row["status"] for row in report["models"]], ["ok", "error", "ok", "ok"])
         self.assertEqual(report["models"][0]["text"], "baseline")
         self.assertIn("model files missing", report["models"][1]["error"])
         self.assertIsNone(report["models"][1]["payload"])
@@ -85,7 +85,7 @@ class ComparisonTests(unittest.TestCase):
         with patch("ocr_comparison.OCREngine", return_value=engine):
             report = compare_image(Image.new("RGB", (40, 30)), AnalysisOptions(), progress=lambda _: None)
         engine.close.assert_called_once_with()
-        self.assertEqual(len(report["models"]), 3)
+        self.assertEqual(len(report["models"]), 4)
         self.assertEqual(report["large_inference_budget_seconds"], 120)
         self.assertIn("model setup/download", report["timing_scope"])
 

@@ -22,7 +22,7 @@ from ocr_engine import (
     save_outputs,
 )
 from ocr_comparison import run_model, save_comparison
-from ocr_profiles import DEFAULT_OCR_PROFILE, OCR_PROFILES, PROFILE_LABELS, VISION_PROFILES
+from ocr_profiles import CPU_PROFILES, DEFAULT_OCR_PROFILE, OCR_PROFILES, PROFILE_LABELS
 
 
 MODES = {
@@ -551,13 +551,13 @@ class OCRApp:
         languages = tuple(code.strip() for code in self.languages.get().split(",") if code.strip())
         if not languages:
             raise ValueError("Enter at least one OCR language code, such as en.")
-        if (compare or profile in VISION_PROFILES) and languages != ("en",):
+        if (compare or profile in CPU_PROFILES) and languages != ("en",):
             raise ValueError(
-                "Qwen3-VL, Florence-2, and model comparison are configured for English. "
+                "PaddleOCR, Qwen3-VL, Florence-2, and model comparison are configured for English. "
                 "Set Languages to en or choose the baseline model for other languages."
             )
-        if (compare or profile in VISION_PROFILES) and self.device.get() == "cuda":
-            raise ValueError("Qwen3-VL, Florence-2, and model comparison use CPU. Choose auto/cpu, or baseline for CUDA OCR.")
+        if (compare or profile in CPU_PROFILES) and self.device.get() == "cuda":
+            raise ValueError("PaddleOCR, Qwen3-VL, Florence-2, and model comparison use CPU. Choose auto/cpu, or baseline for CUDA OCR.")
         area_ratio = float(self.min_area.get()) / 100 if mode in ("rectangles", "triangles") else 0.001
         if not 0 < area_ratio <= 1:
             raise ValueError("Minimum shape area must be greater than 0 and at most 100 percent.")

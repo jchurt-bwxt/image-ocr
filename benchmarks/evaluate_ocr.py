@@ -214,7 +214,7 @@ def file_sha256(path: Path) -> str:
 def environment_info() -> dict[str, Any]:
     packages = {}
     for package in (
-        "easyocr", "torch", "torchvision", "numpy",
+        "easyocr", "paddleocr", "paddlepaddle", "paddlex", "torch", "torchvision", "numpy",
         "opencv-python-headless", "opencv-python", "Pillow", "transformers", "truststore", "huggingface-hub", "requests", "certifi",
     ):
         try:
@@ -222,7 +222,7 @@ def environment_info() -> dict[str, Any]:
         except importlib.metadata.PackageNotFoundError:
             packages[package] = None
     source_hashes = {name: file_sha256(ROOT / name) for name in (
-        "ocr_engine.py", "qwen_ocr.py", "large_ocr.py", "ocr_profiles.py", "ocr_comparison.py", "ocr_network.py",
+        "ocr_engine.py", "paddle_ocr.py", "qwen_ocr.py", "large_ocr.py", "ocr_profiles.py", "ocr_comparison.py", "ocr_network.py",
     )}
     return {
         "python": sys.version,

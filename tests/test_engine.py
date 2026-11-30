@@ -12,6 +12,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 from ocr_engine import AnalysisOptions, OCREngine, annotate_image, extracted_text, geometry_regions, load_image, save_outputs
+from paddle_ocr import PaddleOCRReader
 
 
 class FakeReader:
@@ -67,6 +68,29 @@ class AnalysisTests(unittest.TestCase):
             result = engine.analyze(Image.new("RGB", (20, 20)), AnalysisOptions(ocr_profile="large"))
         self.assertIsNone(result["detections"][0]["confidence"])
         self.assertIsNone(result["detections"][0]["ocr_lines"][0]["confidence"])
+
+    def test_paddle_reader_preserves_recognition_polygons_and_scores(self):
+        reader = PaddleOCRReader.__new__(PaddleOCRReader)
+        reader.pipeline = Mock()
+        polygon = [[1, 2], [8, 2], [8, 7], [1, 7]]
+        reader.pipeline.predict.return_value = [
+            {"rec_polys": [polygon], "rec_texts": ["AB12"], "rec_scores": [0.75]},
+        ]
+        with patch("paddle_ocr.PaddleOCRReader", return_value=reader):
+            result = OCREngine().analyze(
+                Image.new("RGB", (20, 20), (150, 40, 20)), AnalysisOptions(ocr_profile="paddle")
+            )
+        self.assertEqual(reader.pipeline.predict.call_args.args[0][0, 0].tolist(), [20, 40, 150])
+        line = result["detections"][0]
+        self.assertEqual(line["text"], "AB12")
+        self.assertEqual(line["confidence"], 0.75)
+        self.assertEqual(line["polygon"], polygon)
+        self.assertEqual(line["box_xyxy"], [1, 2, 8, 7])
+
+    def test_paddle_reports_missing_optional_packages(self):
+        with patch("paddle_ocr.find_spec", return_value=None):
+            with self.assertRaisesRegex(RuntimeError, "requirements-paddle.txt"):
+                PaddleOCRReader()
 
     def test_vision_geometry_regions_share_one_image_budget(self):
         region = {"label": "rectangle", "confidence": None, "box_xyxy": [0, 0, 10, 10],
