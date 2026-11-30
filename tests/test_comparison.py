@@ -41,7 +41,7 @@ class ComparisonTests(unittest.TestCase):
         def analyze(image, options, **kwargs):
             seen.append(options.ocr_profile)
             devices.append(options.device)
-            if options.ocr_profile == "qwen":
+            if options.ocr_profile == "baseline":
                 raise RuntimeError("model files missing")
             return payload(options.ocr_profile, None if options.ocr_profile == "large" else 0.9)
 
@@ -49,12 +49,14 @@ class ComparisonTests(unittest.TestCase):
         report = compare_image(Image.new("RGB", (40, 30)), AnalysisOptions(), engine, progress=lambda _: None)
         self.assertEqual(tuple(seen), OCR_PROFILES)
         self.assertEqual(devices, ["cpu"] * len(OCR_PROFILES))
-        self.assertEqual([row["status"] for row in report["models"]], ["ok", "error", "ok", "ok"])
-        self.assertEqual(report["models"][0]["text"], "baseline")
-        self.assertIn("model files missing", report["models"][1]["error"])
-        self.assertIsNone(report["models"][1]["payload"])
-        self.assertEqual(report["models"][2]["text"], "large")
-        self.assertIsNone(report["models"][2]["payload"]["detections"][0]["confidence"])
+        rows = {row["profile"]: row for row in report["models"]}
+        self.assertEqual({key: row["status"] for key, row in rows.items()},
+                         {"baseline": "error", "large": "ok", "paddle": "ok"})
+        self.assertEqual(rows["paddle"]["text"], "paddle")
+        self.assertIn("model files missing", rows["baseline"]["error"])
+        self.assertIsNone(rows["baseline"]["payload"])
+        self.assertEqual(rows["large"]["text"], "large")
+        self.assertIsNone(rows["large"]["payload"]["detections"][0]["confidence"])
         engine.close.assert_not_called()  # The caller owns this reusable engine.
 
     def test_large_timeout_is_distinguished_from_general_error(self):
@@ -85,7 +87,7 @@ class ComparisonTests(unittest.TestCase):
         with patch("ocr_comparison.OCREngine", return_value=engine):
             report = compare_image(Image.new("RGB", (40, 30)), AnalysisOptions(), progress=lambda _: None)
         engine.close.assert_called_once_with()
-        self.assertEqual(len(report["models"]), 4)
+        self.assertEqual(len(report["models"]), len(OCR_PROFILES))
         self.assertEqual(report["large_inference_budget_seconds"], 120)
         self.assertIn("model setup/download", report["timing_scope"])
 
@@ -93,15 +95,15 @@ class ComparisonTests(unittest.TestCase):
         baseline, large = payload("small result"), payload("larger result", confidence=None)
         report = {"models": [
             {"profile": "baseline", "status": "ok", "payload": baseline},
-            {"profile": "qwen", "status": "error", "payload": None, "error": "missing projector"},
+            {"profile": "paddle", "status": "error", "payload": None, "error": "model files missing"},
             {"profile": "large", "status": "ok", "payload": large},
         ]}
         with tempfile.TemporaryDirectory() as directory:
             save_comparison(Image.new("RGB", (40, 30)), report, directory)
             root = Path(directory)
             stored = json.loads((root / "comparison.json").read_text(encoding="utf-8"))
-            self.assertEqual(stored["models"][1]["error"], "missing projector")
-            self.assertFalse((root / "qwen").exists())
+            self.assertEqual(stored["models"][1]["error"], "model files missing")
+            self.assertFalse((root / "paddle").exists())
             for profile, text in (("baseline", "small result"), ("large", "larger result")):
                 self.assertTrue((root / profile / "annotated.png").is_file())
                 self.assertTrue((root / profile / "results.json").is_file())
@@ -112,10 +114,10 @@ class ComparisonTests(unittest.TestCase):
     def test_overwrite_removes_stale_successes_for_failed_and_skipped_models(self):
         image = Image.new("RGB", (40, 30))
         initial = {"models": [{"profile": profile, "status": "ok", "payload": payload("old " + profile)}
-                              for profile in (*OCR_PROFILES, "enhanced")]}
+                              for profile in (*OCR_PROFILES, "enhanced", "qwen")]}
         updated = {"models": [
             {"profile": "baseline", "status": "ok", "payload": payload("new baseline")},
-            {"profile": "qwen", "status": "error", "payload": None, "error": "missing projector"},
+            {"profile": "paddle", "status": "error", "payload": None, "error": "model files missing"},
             # Large is absent because this comparison was stopped before it ran.
         ]}
         with tempfile.TemporaryDirectory() as directory:
@@ -124,7 +126,7 @@ class ComparisonTests(unittest.TestCase):
             notes = root / "large" / "user_notes.txt"
             notes.write_text("keep my notes", encoding="utf-8")
             save_comparison(image, updated, root)
-            for profile in ("qwen", "large", "enhanced"):
+            for profile in ("qwen", "large", "paddle", "enhanced"):
                 for name in ("annotated.png", "results.json", "text.txt"):
                     self.assertFalse((root / profile / name).exists(), f"Stale {profile}/{name} remained")
             self.assertEqual(notes.read_text(encoding="utf-8"), "keep my notes")

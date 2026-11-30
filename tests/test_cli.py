@@ -39,12 +39,13 @@ class EntryPointTests(unittest.TestCase):
         self.assertEqual(options.mode, "all")
         self.assertEqual(options.ocr_profile, "baseline")
 
-    def test_qwen_profile_is_selectable_and_replaces_enhanced(self):
-        options = self.run_cli(["--ocr-profile", "qwen", "--large-max-seconds", "60"])
-        self.assertEqual(options.ocr_profile, "qwen")
-        self.assertEqual(options.large_max_seconds, 60)
-        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
-            cli.parse_args(["sample.png", "--ocr-profile", "enhanced"])
+    def test_paddle_profile_is_selectable(self):
+        self.assertEqual(self.run_cli(["--ocr-profile", "paddle"]).ocr_profile, "paddle")
+
+    def test_retired_profiles_are_rejected(self):
+        for profile in ("qwen", "enhanced"):
+            with self.subTest(profile=profile), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                cli.parse_args(["sample.png", "--ocr-profile", profile])
 
     def test_geometry_large_profile_and_budget_forwarded(self):
         options = self.run_cli(["--mode", "rectangles", "--ocr-profile", "large", "--large-max-seconds", "90"])

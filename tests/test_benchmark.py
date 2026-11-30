@@ -112,7 +112,7 @@ class EvaluationTests(unittest.TestCase):
         self.assertIn('easyocr', environment['packages'])
         self.assertIn('transformers', environment['packages'])
         self.assertEqual(environment['ocr_engine_sha256'], environment['source_sha256']['ocr_engine.py'])
-        self.assertEqual(len(environment['source_sha256']['qwen_ocr.py']), 64)
+        self.assertEqual(len(environment['source_sha256']['paddle_ocr.py']), 64)
 
     def test_runs_without_passing_labels_and_scores_failures(self):
         cases = [

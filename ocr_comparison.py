@@ -62,8 +62,8 @@ def save_comparison(image, report: dict, directory: str | Path) -> None:
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     # An overwritten comparison must not retain an old successful result for a
-    # model that failed, timed out, or was skipped in the new run.
-    for profile in (*OCR_PROFILES, "enhanced"):
+    # model that failed, timed out, was skipped, or has been retired.
+    for profile in (*OCR_PROFILES, "enhanced", "qwen"):
         for name in ("annotated.png", "results.json", "text.txt"):
             path = directory / profile / name
             if path.is_file():

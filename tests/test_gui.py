@@ -170,11 +170,11 @@ class SettingsTests(unittest.TestCase):
             setattr(app, name, variable)
         return app
 
-    def test_only_geometry_modes_and_four_profiles(self):
+    def test_only_geometry_modes_and_three_profiles(self):
         self.assertEqual(set(MODES.values()), {"all", "rectangles", "triangles"})
-        self.assertEqual(tuple(OCR_PROFILES), ("baseline", "qwen", "large", "paddle"))
+        self.assertEqual(tuple(OCR_PROFILES), ("baseline", "large", "paddle"))
         self.assertEqual(self.app()._options().ocr_profile, "baseline")
-        self.assertEqual(self.app("qwen")._options().ocr_profile, "qwen")
+        self.assertEqual(self.app("paddle")._options().ocr_profile, "paddle")
         self.assertEqual(self.app("large")._options().large_max_seconds, 120)
 
     def test_baseline_preserves_languages_and_cuda(self):
@@ -182,8 +182,8 @@ class SettingsTests(unittest.TestCase):
         self.assertEqual(options.languages, ("en", "fr"))
         self.assertEqual(options.device, "cuda")
 
-    def test_qwen_florence_and_compare_require_english_cpu(self):
-        for profile in ("qwen", "large", "paddle"):
+    def test_paddle_florence_and_compare_require_english_cpu(self):
+        for profile in ("large", "paddle"):
             with self.subTest(profile=profile):
                 with self.assertRaisesRegex(ValueError, "baseline"):
                     self.app(profile, "fr")._options()
@@ -202,12 +202,11 @@ class SettingsTests(unittest.TestCase):
         app.busy, app.items = True, {}
         app.stop_event = threading.Event()
         app._selected = Mock(return_value=(None, None))
-        for name in ("add_button", "language_entry", "remove_button", "clear_button", "mode_combo", "profile_combo", "device_combo", "area_entry", "budget_entry", "analyze_button", "compare_button", "stop_button", "export_button", "copy_button", "export_all_button", "llama_server_button", "qwen_model_folder_button"):
+        for name in ("add_button", "language_entry", "remove_button", "clear_button", "mode_combo", "profile_combo", "device_combo", "area_entry", "budget_entry", "analyze_button", "compare_button", "stop_button", "export_button", "copy_button", "export_all_button"):
             setattr(app, name, Mock())
         app._set_controls()
         app.profile_combo.configure.assert_called_once_with(state="disabled")
         app.compare_button.configure.assert_called_once_with(state="disabled")
-        app.qwen_model_folder_button.configure.assert_called_once_with(state="disabled")
 
 
 if __name__ == "__main__":

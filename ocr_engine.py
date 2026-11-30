@@ -17,7 +17,7 @@ from typing import Any, Callable
 import numpy as np
 from PIL import Image, ImageDraw, ImageOps
 
-from ocr_profiles import CPU_PROFILES, DEFAULT_OCR_PROFILE, OCR_PROFILES, PROFILE_LABELS, VISION_PROFILES
+from ocr_profiles import CPU_PROFILES, DEFAULT_OCR_PROFILE, OCR_PROFILES, PROFILE_LABELS
 from ocr_network import configure_tls
 
 MODES = ("all", "rectangles", "triangles")
@@ -36,9 +36,9 @@ class AnalysisOptions:
         if self.ocr_profile not in OCR_PROFILES:
             raise ValueError(f"OCR profile must be one of {', '.join(OCR_PROFILES)}.")
         if self.ocr_profile in CPU_PROFILES and tuple(self.languages) != ("en",):
-            raise ValueError("PaddleOCR, Qwen3-VL, and Florence-2 are configured for English OCR. Choose baseline for other OCR languages.")
+            raise ValueError("PaddleOCR and Florence-2 are configured for English OCR. Choose baseline for other OCR languages.")
         if self.ocr_profile in CPU_PROFILES and self.device == "cuda":
-            raise ValueError("PaddleOCR, Qwen3-VL, and Florence-2 use CPU inference. Choose auto/cpu, or baseline for CUDA OCR.")
+            raise ValueError("PaddleOCR and Florence-2 use CPU inference. Choose auto/cpu, or baseline for CUDA OCR.")
         if self.mode not in MODES:
             raise ValueError(f"Choose an analysis mode from {', '.join(MODES)}.")
         if not 0 < self.min_area_ratio <= 1:
@@ -48,7 +48,7 @@ class AnalysisOptions:
         if self.device not in ("auto", "cpu", "cuda"):
             raise ValueError("Device must be auto, cpu, or cuda.")
         if not 0 < self.large_max_seconds <= 120:
-            raise ValueError("Vision model processing limit must be greater than 0 and at most 120 seconds.")
+            raise ValueError("Florence-2 processing limit must be greater than 0 and at most 120 seconds.")
 
 
 def load_image(path: str | Path) -> Image.Image:
@@ -152,9 +152,6 @@ class OCREngine:
             if options.ocr_profile == "large":
                 from large_ocr import LargeOCRReader
                 reader = LargeOCRReader()
-            elif options.ocr_profile == "qwen":
-                from qwen_ocr import QwenOCRReader
-                reader = QwenOCRReader()
             elif options.ocr_profile == "paddle":
                 from paddle_ocr import PaddleOCRReader
                 reader = PaddleOCRReader()
@@ -197,7 +194,7 @@ class OCREngine:
             reader = self._get_reader(options)
             self.last_timing["model_setup_seconds"] = time.perf_counter() - started
             analysis_started = time.perf_counter()
-            deadline = time.monotonic() + options.large_max_seconds if options.ocr_profile in VISION_PROFILES else None
+            deadline = time.monotonic() + options.large_max_seconds if options.ocr_profile == "large" else None
             results, diagnostics = [], []
             if options.mode == "all":
                 progress("Reading text across the whole image…")
@@ -229,15 +226,12 @@ class OCREngine:
             warnings = []
             if any(d.get("token_limit_reached") for d in diagnostics):
                 warnings.append("OCR reached its output token limit. Text may be incomplete.")
-            unlocalized = sum(d.get("unlocalized_text_lines", 0) for d in diagnostics)
-            if unlocalized:
-                warnings.append(f"Qwen3-VL returned {unlocalized} text line(s) without usable coordinates.")
             return {"mode": options.mode, "languages": list(options.languages), "requested_device": options.device,
                     "min_area_ratio": options.min_area_ratio, "image_size": list(image.size), "detections": results,
                     "ocr_profile": options.ocr_profile, "ocr_model": PROFILE_LABELS[options.ocr_profile],
                     "ocr_diagnostics": diagnostics, "timing": self.last_timing, "warnings": warnings}
         except (TimeoutError, RuntimeError):
-            if options.ocr_profile in VISION_PROFILES:
+            if options.ocr_profile == "large":
                 self.close()
             raise
         finally:

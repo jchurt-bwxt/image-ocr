@@ -183,7 +183,7 @@ class OCRApp:
         ttk.Label(options, text="Min. shape area (%)").grid(row=1, column=2, sticky="w", padx=(0, 8), pady=(8, 0))
         self.area_entry = ttk.Entry(options, textvariable=self.min_area, width=9)
         self.area_entry.grid(row=1, column=3, sticky="w", pady=(8, 0))
-        ttk.Label(options, text="Vision OCR limit (s)").grid(row=1, column=4, sticky="w", padx=(16, 8), pady=(8, 0))
+        ttk.Label(options, text="Florence-2 limit (s)").grid(row=1, column=4, sticky="w", padx=(16, 8), pady=(8, 0))
         self.budget_entry = ttk.Entry(options, textvariable=self.large_budget, width=9)
         self.budget_entry.grid(row=1, column=5, sticky="w", pady=(8, 0))
         ttk.Label(options, text="OCR model").grid(row=1, column=0, sticky="w", pady=(8, 0))
@@ -191,17 +191,6 @@ class OCRApp:
             options, textvariable=self.ocr_profile, values=[PROFILE_LABELS[key] for key in OCR_PROFILES], state="readonly", width=38
         )
         self.profile_combo.grid(row=1, column=1, sticky="ew", padx=(0, 16), pady=(8, 0))
-        qwen_setup = ttk.Frame(options)
-        qwen_setup.grid(row=2, column=0, columnspan=6, sticky="ew", pady=(8, 0))
-        ttk.Label(qwen_setup, text="Qwen3-VL setup").pack(side="left", padx=(0, 8))
-        self.llama_server_button = ttk.Button(
-            qwen_setup, text="Locate llama-server…", command=self._locate_llama_server
-        )
-        self.llama_server_button.pack(side="left", padx=(0, 8))
-        self.qwen_model_folder_button = ttk.Button(
-            qwen_setup, text="Locate Qwen model folder…", command=self._locate_qwen_model_folder
-        )
-        self.qwen_model_folder_button.pack(side="left")
 
         main = ttk.Panedwindow(outer, orient="horizontal")
         main.pack(fill="both", expand=True)
@@ -336,8 +325,7 @@ class OCRApp:
         
         mode = MODES[self.mode.get()]
         normal = "disabled" if self.busy else "normal"
-        for widget in (self.add_button, self.language_entry, self.remove_button, self.clear_button,
-                       self.llama_server_button, self.qwen_model_folder_button):
+        for widget in (self.add_button, self.language_entry, self.remove_button, self.clear_button):
             widget.configure(state=normal)
         self.mode_combo.configure(state="disabled" if self.busy else "readonly")
         self.profile_combo.configure(state="disabled" if self.busy else "readonly")
@@ -354,38 +342,6 @@ class OCRApp:
         ))
         self.export_button.configure(state="normal" if can_export else "disabled")
         self.copy_button.configure(state="normal" if available else "disabled")
-
-    def _locate_llama_server(self) -> None:
-        from qwen_ocr import LLAMA_SERVER_FILENAME, save_server_executable
-
-        filename = filedialog.askopenfilename(
-            parent=self.root,
-            title=f"Locate {LLAMA_SERVER_FILENAME}",
-            filetypes=[("llama.cpp server", LLAMA_SERVER_FILENAME), ("All files", "*")],
-        )
-        if not filename:
-            return
-        try:
-            save_server_executable(filename)
-        except (OSError, ValueError) as exc:
-            messagebox.showerror("Could not set up Qwen3-VL", str(exc), parent=self.root)
-            return
-        self.status.set("llama-server location saved. Select Qwen3-VL and run analysis.")
-
-    def _locate_qwen_model_folder(self) -> None:
-        from qwen_ocr import save_model_directory
-
-        folder = filedialog.askdirectory(
-            parent=self.root, title="Select the folder containing both Qwen GGUF files", mustexist=True
-        )
-        if not folder:
-            return
-        try:
-            saved = save_model_directory(folder)
-        except (OSError, RuntimeError) as exc:
-            messagebox.showerror("Could not set up Qwen3-VL", str(exc), parent=self.root)
-            return
-        self.status.set(f"Qwen model folder saved: {saved}")
 
     def _add_files(self) -> None:
         paths = filedialog.askopenfilenames(
@@ -553,17 +509,17 @@ class OCRApp:
             raise ValueError("Enter at least one OCR language code, such as en.")
         if (compare or profile in CPU_PROFILES) and languages != ("en",):
             raise ValueError(
-                "PaddleOCR, Qwen3-VL, Florence-2, and model comparison are configured for English. "
+                "PaddleOCR, Florence-2, and model comparison are configured for English. "
                 "Set Languages to en or choose the baseline model for other languages."
             )
         if (compare or profile in CPU_PROFILES) and self.device.get() == "cuda":
-            raise ValueError("PaddleOCR, Qwen3-VL, Florence-2, and model comparison use CPU. Choose auto/cpu, or baseline for CUDA OCR.")
+            raise ValueError("PaddleOCR, Florence-2, and model comparison use CPU. Choose auto/cpu, or baseline for CUDA OCR.")
         area_ratio = float(self.min_area.get()) / 100 if mode in ("rectangles", "triangles") else 0.001
         if not 0 < area_ratio <= 1:
             raise ValueError("Minimum shape area must be greater than 0 and at most 100 percent.")
         budget = float(self.large_budget.get())
         if not 0 < budget <= 120:
-            raise ValueError("Vision model processing limit must be greater than 0 and at most 120 seconds.")
+            raise ValueError("Florence-2 processing limit must be greater than 0 and at most 120 seconds.")
         options = AnalysisOptions(
             mode=mode, languages=languages, device=self.device.get(),
             min_area_ratio=area_ratio, ocr_profile=profile, large_max_seconds=budget,

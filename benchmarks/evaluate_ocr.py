@@ -222,7 +222,7 @@ def environment_info() -> dict[str, Any]:
         except importlib.metadata.PackageNotFoundError:
             packages[package] = None
     source_hashes = {name: file_sha256(ROOT / name) for name in (
-        "ocr_engine.py", "paddle_ocr.py", "qwen_ocr.py", "large_ocr.py", "ocr_profiles.py", "ocr_comparison.py", "ocr_network.py",
+        "ocr_engine.py", "paddle_ocr.py", "large_ocr.py", "ocr_profiles.py", "ocr_comparison.py", "ocr_network.py",
     )}
     return {
         "python": sys.version,
@@ -244,7 +244,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     from ocr_profiles import OCR_PROFILES, PROFILE_LABELS
     parser.add_argument("--profile", choices=OCR_PROFILES, default="baseline")
-    parser.add_argument("--large-max-seconds", type=float, default=120, help="Per-image limit for Qwen3-VL and Florence-2.")
+    parser.add_argument("--large-max-seconds", type=float, default=120, help="Per-image limit for Florence-2.")
     parser.add_argument("--labels", type=Path, default=ROOT / "labels" / "ocr_labels.txt")
     parser.add_argument("--images", type=Path, default=ROOT / "sample_images")
     parser.add_argument("--output", type=Path, help="JSON report path (default: benchmarks/results/<profile>.json)")

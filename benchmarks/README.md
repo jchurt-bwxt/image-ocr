@@ -1,6 +1,6 @@
 # Industrial-marking OCR evaluation
 
-This page records the earlier 15-image experiment with EasyOCR and RapidOCR. For the current model selector and its Qwen and Florence comparisons, see the [application README](../README.md#ocr-choices).
+This page records the earlier 15-image experiment with EasyOCR and RapidOCR. For the current model selector and comparison options, see the [application README](../README.md#ocr-choices).
 
 Evaluated the 15 images and supplied transcriptions in `sample_images/` from repository snapshot `116b5364d72cdfc37f19de6560aa0c7984a0d8b6`. The photographs contain faint engraving, dot-peen marks, curved surfaces, glare, handwriting, low contrast, and sideways text. No images or labels were changed. No training or fine-tuning was performed.
 

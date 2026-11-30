@@ -21,7 +21,6 @@ For an existing installation, pull the changes and rerun `pip install -r require
 | GUI choice | Implementation | Purpose and limits |
 | --- | --- | --- |
 | EasyOCR (small / baseline) | CRAFT detector and English CRNN recognizer | Default OCR. Supports other EasyOCR languages and compatible CUDA installations. |
-| Qwen3-VL 30B-A3B Instruct (CPU) | Official 4-bit GGUF weights and vision projector through llama.cpp | Transcribes visible text and estimates line boxes. Requires local setup below. |
 | Florence-2 large (CPU, max 120 s) | Native Florence-2 large-ft, about 770 million parameters; text and quadrilaterals from `<OCR_WITH_REGION>` | Larger model for comparison. CPU FP32, up to four threads; generative output can omit or invent characters and has no comparable OCR confidence score. |
 | PaddleOCR PP-OCRv6 Medium (CPU) | Official PaddleOCR text detector and recognizer | Locates and reads text lines and reports their polygons and recognition scores. Optional installation below. |
 
@@ -41,39 +40,13 @@ Restart the app and select **PaddleOCR PP-OCRv6 Medium (CPU)**. On first use, th
 
 **Compare all models** includes PaddleOCR. If its optional dependencies are missing, the comparison records the installation error for PaddleOCR and reports the other models separately.
 
-## Qwen3-VL setup
-
-The app runs Qwen's [Qwen3-VL-30B-A3B-Instruct](https://huggingface.co/Qwen/Qwen3-VL-30B-A3B-Instruct) using its [official GGUF release](https://huggingface.co/Qwen/Qwen3-VL-30B-A3B-Instruct-GGUF/tree/f54435e6cc31258f04b0969105c3f6badb197931) on CPU. The two files total about **19.3 GB**. Plan for **32 GB system RAM** and **25 GB free disk space** as a starting point. CPU processing time depends on the image and computer. Some images may reach the time limit on an i5.
-
-1. Extract the [llama.cpp Windows CPU x64 archive](https://github.com/ggml-org/llama.cpp/releases/download/b12864/llama-b12864-bin-win-cpu-x64.zip). Keep `llama-server.exe` and its DLLs together. Linux and macOS users can use the corresponding CPU build from [the same release](https://github.com/ggml-org/llama.cpp/releases/tag/b12864).
-2. Save both official GGUF downloads in the same folder with their original filenames. The default folder is `models/qwen3-vl-30b-a3b-instruct/` inside the repository.
-   - Model weights (18.6 GB) — [Qwen3VL-30B-A3B-Instruct-Q4_K_M.gguf](https://huggingface.co/Qwen/Qwen3-VL-30B-A3B-Instruct-GGUF/resolve/f54435e6cc31258f04b0969105c3f6badb197931/Qwen3VL-30B-A3B-Instruct-Q4_K_M.gguf)
-   - Vision projector (712 MB) — [mmproj-Qwen3VL-30B-A3B-Instruct-Q8_0.gguf](https://huggingface.co/Qwen/Qwen3-VL-30B-A3B-Instruct-GGUF/resolve/f54435e6cc31258f04b0969105c3f6badb197931/mmproj-Qwen3VL-30B-A3B-Instruct-Q8_0.gguf)
-3. Open the app. In **Analysis settings**, use **Locate llama-server…** to select the extracted executable and **Locate Qwen model folder…** to select the folder containing both GGUF files. The app remembers both locations for future launches. Select **Qwen3-VL 30B-A3B Instruct (CPU)** and run analysis.
-
-If you see **Missing Qwen3-VL files** and already downloaded the two files, use **Locate Qwen model folder…** to select their actual folder. Check that each download has completed and that its name matches step 2.
-
-If the app reports that it could not find `llama-server.exe`, extract the entire CPU archive to a folder, then select the executable from that folder. Keep the DLLs next to it. You can check the extracted program from PowerShell with `& "C:\Tools\llama.cpp\llama-server.exe" --version`. Use your actual extraction path.
-
-You can also configure and launch the app from PowerShell.
-
-```powershell
-$env:IMAGE_OCR_LLAMA_SERVER = "C:\Tools\llama.cpp\llama-server.exe"
-$env:IMAGE_OCR_QWEN_MODEL_DIR = "C:\Models\qwen3-vl-30b-a3b-instruct"
-.\.venv\Scripts\python.exe image_ocr_main.py
-```
-
-The app tries the saved locations first, then the environment variables above, then PATH for the executable or the repository's default model folder. Launch the app from the same PowerShell session to use its temporary settings.
-
-Select **Qwen3-VL 30B-A3B Instruct (CPU)** in the GUI or pass `--ocr-profile qwen`. The app starts and stops its own llama.cpp process. The image stays on your computer. A complete local GGUF setup works without internet access.
-
 ## Desktop workflow
 
 1. Click **Add images…** and select one or more PNG, JPEG, BMP, TIFF, or WebP files.
 2. Choose **Search area**: whole image, rectangles, or triangles. Shape searches use OpenCV visible-contour detection. The object-prompt option and its model-folder/threshold controls have been removed.
-3. Choose an **OCR model**, then click **Analyze all files** to use that model, or **Compare all models** to evaluate the four choices sequentially.
-4. Select an image and model row to see its annotated preview, text, JSON, and timing. Qwen and Florence report confidence as unavailable. Qwen's boxes are estimates and text without a usable box still appears in the transcription.
-5. Use **Copy extracted text** or **Export selected results…**. Single-model exports contain `annotated.png`, `results.json`, and `text.txt`. Comparisons contain `comparison.json` and output folders `baseline/`, `qwen/`, `large/`, and `paddle/` for successful runs. **Export all results…** writes the batch JSON used by `results_comparison.py`.
+3. Choose an **OCR model**, then click **Analyze all files** to use that model, or **Compare all models** to evaluate all three choices sequentially.
+4. Select an image and model row to see its annotated preview, text, JSON, and timing. Florence-2 reports confidence as unavailable.
+5. Use **Copy extracted text** or **Export selected results…**. Single-model exports contain `annotated.png`, `results.json`, and `text.txt`. Comparisons contain `comparison.json` and output folders `baseline/`, `large/`, and `paddle/` for successful runs. **Export all results…** writes the batch JSON used by `results_comparison.py`.
 
 For multiple images, comparison processes all images with one model before switching models. This reuses its loaded weights within the batch. **Stop after current analysis** stops after the active model/image finishes. Closing the window stops the app's model processes.
 
@@ -87,9 +60,9 @@ Each result reports:
 - **Processing (s):** image processing, text localization, and recognition.
 - **Total (s):** startup plus processing. File selection, common image decoding, preview rendering, and export are excluded from model-analysis comparisons.
 
-The **Vision OCR limit (s)** defaults to **120** for Qwen and Florence and may be reduced. It applies to all crops from one image after the model is ready. When either vision model reaches the limit, the app ends its process, records `timeout`, and continues the comparison. Termination may add a few seconds of cleanup.
+The **Florence-2 limit (s)** defaults to **120** and may be reduced. It applies to all crops from one image after the model is ready. When Florence-2 reaches the limit, the app ends its process, records `timeout`, and continues the comparison. Termination may add a few seconds of cleanup.
 
-Startup has a separate ten-minute limit for both vision models. The Qwen download happens before launch. Timings include starting the server and loading the model, so a cold run can take longer than two minutes. Qwen and Florence each generate up to 512 output tokens per inference. Qwen also limits image resolution for CPU processing, which can affect small text on large images.
+Florence-2 startup has a separate ten-minute limit. Timings include loading the model, so a cold run can take longer than two minutes. Florence-2 generates up to 512 output tokens per inference.
 
 ## Model sources and offline use
 
@@ -117,7 +90,7 @@ $env:IMAGE_OCR_CA_BUNDLE = "C:\certs\company-ca-bundle.pem"
 
 The path is an example; use the real bundle supplied by IT. This setting only applies to the current process and its children. A separately double-clicked launcher does not inherit a temporary PowerShell setting. CA precedence is `IMAGE_OCR_CA_BUNDLE`, `REQUESTS_CA_BUNDLE`, `CURL_CA_BUNDLE`, then `SSL_CERT_FILE`; the selected valid PEM bundle is applied consistently to Requests and urllib. Invalid/missing files fail with an explanation. Certificate-chain and hostname verification remain enabled, and the application does not modify the machine's certificate store.
 
-EasyOCR, Florence, and PaddleOCR downloads use the Python HTTPS transport. Florence resolves the pinned snapshot and loads its processor and weights locally. It can also use a downloaded snapshot via `IMAGE_OCR_LARGE_MODEL_DIR`. If package installation has a certificate error, you can supply your IT-approved bundle to pip with `--cert`. Qwen opens the two local GGUF files from the setup above.
+EasyOCR, Florence, and PaddleOCR downloads use the Python HTTPS transport. Florence resolves the pinned snapshot and loads its processor and weights locally. It can also use a downloaded snapshot via `IMAGE_OCR_LARGE_MODEL_DIR`. If package installation has a certificate error, you can supply your IT-approved bundle to pip with `--cert`.
 
 ## Optional command line
 
@@ -125,22 +98,20 @@ Run with no image argument for the GUI. Examples:
 
 ```powershell
 python image_ocr_main.py sample_images/ocr_test_007.jpg --ocr-profile paddle
-python image_ocr_main.py sample_images/ocr_test_007.jpg --ocr-profile qwen
 python image_ocr_main.py sample_images/ocr_test_007.jpg --ocr-profile large --large-max-seconds 120
 python image_ocr_main.py sample_images/ocr_test_007.jpg --compare-models --output-dir comparison
-python image_ocr_main.py sample_images/ocr_test_007.jpg --mode rectangles --ocr-profile qwen
+python image_ocr_main.py sample_images/ocr_test_007.jpg --mode rectangles --ocr-profile paddle
 ```
 
-`--mode` accepts `all`, `rectangles`, or `triangles`. PaddleOCR, Qwen, Florence, and comparisons use the app's English setting and `--device auto` or `cpu`. EasyOCR supplies other language choices and CUDA support. Use `--ocr-profile qwen` in place of the former `enhanced` profile. Default exports go to `<image-stem>_results` beside the image.
+`--mode` accepts `all`, `rectangles`, or `triangles`. PaddleOCR, Florence-2, and comparisons use the app's English setting and `--device auto` or `cpu`. EasyOCR supplies other language choices and CUDA support. Default exports go to `<image-stem>_results` beside the image.
 
 ## Validation and limitations
 
 ```powershell
 python -m unittest discover -s tests -v
 python benchmarks/evaluate_ocr.py --profile paddle --ids ocr_test_007 --output paddle_results.json
-python benchmarks/evaluate_ocr.py --profile qwen --ids ocr_test_007 --output qwen_results.json
 ```
 
-The benchmark uses the current human transcriptions in `labels/ocr_labels.txt` for scoring and records character error rate and timing. Use the standard benchmark command for Qwen because the `offline_evaluate.py` wrapper blocks even local loopback connections.
+The benchmark uses the current human transcriptions in `labels/ocr_labels.txt` for scoring and records character error rate and timing.
 
-Review identifiers against the source image. Qwen and Florence can omit or invent characters, especially on faint engraving or glare. Compare against the human labels before using either for inspection.
+Review identifiers against the source image. Florence-2 can omit or invent characters, especially on faint engraving or glare. Compare the OCR results against the human labels before using them for inspection.
