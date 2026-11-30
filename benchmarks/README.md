@@ -1,6 +1,6 @@
 # Industrial-marking OCR evaluation
 
-For the current three-model selector, CPU time comparisons, and the larger Florence-2 option, see [model selection and CPU comparisons](LARGE_MODEL.md). This page records the earlier 15-image model-selection experiment.
+This page records the earlier 15-image experiment with EasyOCR and RapidOCR. For the current model selector and its Qwen and Florence comparisons, see the [application README](../README.md#ocr-choices).
 
 Evaluated the 15 images and supplied transcriptions in `sample_images/` from repository snapshot `116b5364d72cdfc37f19de6560aa0c7984a0d8b6`. The photographs contain faint engraving, dot-peen marks, curved surfaces, glare, handwriting, low contrast, and sideways text. No images or labels were changed. No training or fine-tuning was performed.
 
@@ -63,7 +63,7 @@ The implementation restricts enhanced configuration to English-language evaluati
 
 ## Reproduce
 
-Install `requirements.txt`, then run:
+To reproduce these historical commands, use [the earlier snapshot with RapidOCR and its original labels](https://github.com/jchurt-bwxt/image-ocr/tree/0a5818a27c3cc5d218c623709884c7c08785daee). Install its `requirements.txt`, then run:
 
 ```powershell
 python benchmarks/evaluate_ocr.py --profile baseline --output benchmarks/results/baseline.json
@@ -76,13 +76,13 @@ The first run may download model weights. To run with all network socket creatio
 OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 python benchmarks/offline_evaluate.py --profile enhanced --output benchmarks/results/enhanced.json
 ```
 
-The offline runner fails closed if it cannot enforce its guard; it cannot download missing weights. Normal GUI use is unchanged after installation: select **Difficult markings (enhanced)** or **Original EasyOCR (baseline)**.
+The offline runner requires cached weights and a system that can enforce its socket restriction.
 
 The harness validates duplicate/missing samples, does not pass labels to the OCR engine, and records image/label hashes, model predictions, per-image errors, timings, and package/source versions. The provided label file uses image stems followed by `;` and the transcription. Filenames used by the OCR application never choose a prediction.
 
 Artifacts: [baseline report](results/baseline.json), [integrated enhanced report](results/enhanced.json), [independent raw-model comparisons](results/model_comparison.json), [model assets and SHA256 manifest](model_manifest.json). Model weights are not committed to this repository.
 
-The application now downloads these same weights from a pinned public Hugging Face community mirror (`DjB314/RapidOCR`) and supplies verified local paths to all three RapidOCR stages. The detection, recognition, and orientation file sizes and SHA256 hashes are identical to those used in this evaluation. This source change preserves the evaluated models; the original benchmark JSON remains a historical record of the evaluated implementation. The manifest records the current Hugging Face URLs and original provenance.
+The historical RapidOCR release downloaded these weights from a pinned public Hugging Face community mirror (`DjB314/RapidOCR`). The manifest records the URLs, file sizes, SHA256 hashes, and original provenance.
 
 The download-source fix was checked with fresh-cache downloads of all three files and an offline OCR smoke run on image 1. All file sizes and hashes matched the original manifest. Cache/download tests cover corrupt and interrupted downloads, and reader tests ensure all three stages receive explicit local paths.
 

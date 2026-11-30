@@ -11,7 +11,7 @@ from ocr_engine import AnalysisOptions
 from ocr_profiles import OCR_PROFILES, PROFILE_LABELS
 
 
-def model_row(profile="enhanced", status="ok", text="AB12"):
+def model_row(profile="baseline", status="ok", text="AB12"):
     return {
         "profile": profile, "label": PROFILE_LABELS[profile], "status": status,
         "model_setup_seconds": 1.5, "analysis_seconds": 2.5, "total_seconds": 4.0,
@@ -162,7 +162,7 @@ class ResultTests(unittest.TestCase):
 
 
 class SettingsTests(unittest.TestCase):
-    def app(self, profile="enhanced", languages="en", device="cpu", budget="120"):
+    def app(self, profile="baseline", languages="en", device="cpu", budget="120"):
         app = OCRApp.__new__(OCRApp)
         for name, value in {"mode": "All text in image", "ocr_profile": PROFILE_LABELS[profile], "languages": languages, "min_area": "0.1", "device": device, "large_budget": budget}.items():
             variable = Mock()
@@ -172,8 +172,9 @@ class SettingsTests(unittest.TestCase):
 
     def test_only_geometry_modes_and_three_profiles(self):
         self.assertEqual(set(MODES.values()), {"all", "rectangles", "triangles"})
-        self.assertEqual(tuple(OCR_PROFILES), ("baseline", "enhanced", "large"))
-        self.assertEqual(self.app()._options().ocr_profile, "enhanced")
+        self.assertEqual(tuple(OCR_PROFILES), ("baseline", "qwen", "large"))
+        self.assertEqual(self.app()._options().ocr_profile, "baseline")
+        self.assertEqual(self.app("qwen")._options().ocr_profile, "qwen")
         self.assertEqual(self.app("large")._options().large_max_seconds, 120)
 
     def test_baseline_preserves_languages_and_cuda(self):
@@ -181,8 +182,8 @@ class SettingsTests(unittest.TestCase):
         self.assertEqual(options.languages, ("en", "fr"))
         self.assertEqual(options.device, "cuda")
 
-    def test_enhanced_large_and_compare_require_english_cpu(self):
-        for profile in ("enhanced", "large"):
+    def test_qwen_florence_and_compare_require_english_cpu(self):
+        for profile in ("qwen", "large"):
             with self.subTest(profile=profile):
                 with self.assertRaisesRegex(ValueError, "baseline"):
                     self.app(profile, "fr")._options()
@@ -201,7 +202,7 @@ class SettingsTests(unittest.TestCase):
         app.busy, app.items = True, {}
         app.stop_event = threading.Event()
         app._selected = Mock(return_value=(None, None))
-        for name in ("add_button", "language_entry", "remove_button", "clear_button", "mode_combo", "profile_combo", "device_combo", "area_entry", "budget_entry", "analyze_button", "compare_button", "stop_button", "export_button", "copy_button"):
+        for name in ("add_button", "language_entry", "remove_button", "clear_button", "mode_combo", "profile_combo", "device_combo", "area_entry", "budget_entry", "analyze_button", "compare_button", "stop_button", "export_button", "copy_button", "export_all_button"):
             setattr(app, name, Mock())
         app._set_controls()
         app.profile_combo.configure.assert_called_once_with(state="disabled")

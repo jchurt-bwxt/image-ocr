@@ -17,7 +17,7 @@ from typing import Any, Callable
 import numpy as np
 from PIL import Image, ImageDraw, ImageOps
 
-from ocr_profiles import OCR_PROFILES, PROFILE_LABELS
+from ocr_profiles import DEFAULT_OCR_PROFILE, OCR_PROFILES, PROFILE_LABELS, VISION_PROFILES
 from ocr_network import configure_tls
 
 MODES = ("all", "rectangles", "triangles")
@@ -29,16 +29,16 @@ class AnalysisOptions:
     languages: tuple[str, ...] = ("en",)
     device: str = "auto"
     min_area_ratio: float = 0.001
-    ocr_profile: str = "enhanced"
+    ocr_profile: str = DEFAULT_OCR_PROFILE
     large_max_seconds: float = 120.0
 
     def validate(self) -> None:
         if self.ocr_profile not in OCR_PROFILES:
             raise ValueError(f"OCR profile must be one of {', '.join(OCR_PROFILES)}.")
-        if self.ocr_profile != "baseline" and tuple(self.languages) != ("en",):
-            raise ValueError("Enhanced and large OCR are evaluated for English markings. Choose baseline for other OCR languages.")
-        if self.ocr_profile != "baseline" and self.device == "cuda":
-            raise ValueError("Enhanced and large OCR use CPU inference. Choose auto/cpu, or baseline for CUDA OCR.")
+        if self.ocr_profile in VISION_PROFILES and tuple(self.languages) != ("en",):
+            raise ValueError("Qwen3-VL and Florence-2 are configured for English OCR. Choose baseline for other OCR languages.")
+        if self.ocr_profile in VISION_PROFILES and self.device == "cuda":
+            raise ValueError("Qwen3-VL and Florence-2 use CPU inference. Choose auto/cpu, or baseline for CUDA OCR.")
         if self.mode not in MODES:
             raise ValueError(f"Choose an analysis mode from {', '.join(MODES)}.")
         if not 0 < self.min_area_ratio <= 1:
@@ -48,7 +48,7 @@ class AnalysisOptions:
         if self.device not in ("auto", "cpu", "cuda"):
             raise ValueError("Device must be auto, cpu, or cuda.")
         if not 0 < self.large_max_seconds <= 120:
-            raise ValueError("Large-model analysis budget must be greater than 0 and at most 120 seconds.")
+            raise ValueError("Vision model processing limit must be greater than 0 and at most 120 seconds.")
 
 
 def load_image(path: str | Path) -> Image.Image:
@@ -152,9 +152,9 @@ class OCREngine:
             if options.ocr_profile == "large":
                 from large_ocr import LargeOCRReader
                 reader = LargeOCRReader()
-            elif options.ocr_profile == "enhanced":
-                from ocr_readers import IndustrialOCRReader
-                reader = IndustrialOCRReader()
+            elif options.ocr_profile == "qwen":
+                from qwen_ocr import QwenOCRReader
+                reader = QwenOCRReader()
             else:
                 configure_tls()
                 import easyocr
@@ -168,7 +168,7 @@ class OCREngine:
         if deadline is not None and getattr(reader, "supports_deadline", False):
             remaining = deadline - time.monotonic()
             if remaining <= 0:
-                raise TimeoutError("Large OCR image analysis reached its time budget.")
+                raise TimeoutError("OCR image analysis reached its processing limit.")
             kwargs["timeout"] = remaining
         lines = []
         for polygon, text, confidence in reader.readtext(np.asarray(image), **kwargs):
@@ -176,7 +176,8 @@ class OCREngine:
                 continue
             lines.append({
                 "text": str(text), "confidence": float(confidence) if confidence is not None else None,
-                "polygon": [[float(x) + offset[0], float(y) + offset[1]] for x, y in polygon],
+                "polygon": [[float(x) + offset[0], float(y) + offset[1]] for x, y in polygon]
+                if polygon is not None else None,
             })
         return lines
 
@@ -189,18 +190,19 @@ class OCREngine:
             options.validate()
             image = image.convert("RGB")
             self.last_timing["model_reused"] = self._reader_key == (options.ocr_profile, tuple(options.languages), options.device)
-            progress("Loading OCR model; first use may download weights. Large-model startup is timed separately…")
+            progress(f"Preparing {PROFILE_LABELS[options.ocr_profile]}…")
             reader = self._get_reader(options)
             self.last_timing["model_setup_seconds"] = time.perf_counter() - started
             analysis_started = time.perf_counter()
-            deadline = time.monotonic() + options.large_max_seconds if options.ocr_profile == "large" else None
+            deadline = time.monotonic() + options.large_max_seconds if options.ocr_profile in VISION_PROFILES else None
             results, diagnostics = [], []
             if options.mode == "all":
                 progress("Reading text across the whole image…")
                 for line in self._read(reader, image, deadline=deadline):
+                    polygon = line["polygon"]
                     results.append({"label": "text", "confidence": line["confidence"],
-                                    "box_xyxy": _box(line["polygon"], image.size), "polygon": line["polygon"],
-                                    "text": line["text"], "ocr_lines": [line]})
+                                    "box_xyxy": _box(polygon, image.size) if polygon is not None else None,
+                                    "polygon": polygon, "text": line["text"], "ocr_lines": [line]})
                 if getattr(reader, "last_details", None):
                     diagnostics.append({"region": "whole_image", **reader.last_details})
             else:
@@ -221,14 +223,18 @@ class OCREngine:
             for index, result in enumerate(results, start=1):
                 result["id"] = index
             progress(f"Complete: {len(results)} region(s), {sum(len(r['ocr_lines']) for r in results)} text line(s).")
+            warnings = []
+            if any(d.get("token_limit_reached") for d in diagnostics):
+                warnings.append("OCR reached its output token limit. Text may be incomplete.")
+            unlocalized = sum(d.get("unlocalized_text_lines", 0) for d in diagnostics)
+            if unlocalized:
+                warnings.append(f"Qwen3-VL returned {unlocalized} text line(s) without usable coordinates.")
             return {"mode": options.mode, "languages": list(options.languages), "requested_device": options.device,
                     "min_area_ratio": options.min_area_ratio, "image_size": list(image.size), "detections": results,
                     "ocr_profile": options.ocr_profile, "ocr_model": PROFILE_LABELS[options.ocr_profile],
-                    "ocr_diagnostics": diagnostics, "timing": self.last_timing,
-                    "warnings": ["Large OCR reached its output-token limit; text may be incomplete."]
-                    if any(d.get("token_limit_reached") for d in diagnostics) else []}
+                    "ocr_diagnostics": diagnostics, "timing": self.last_timing, "warnings": warnings}
         except (TimeoutError, RuntimeError):
-            if options.ocr_profile == "large":
+            if options.ocr_profile in VISION_PROFILES:
                 self.close()
             raise
         finally:
@@ -249,11 +255,14 @@ def annotate_image(image: Image.Image, results: list[dict[str, Any]]) -> Image.I
         if polygon:
             points = [tuple(p) for p in polygon]
             draw.line(points + [points[0]], fill="#1769ce", width=3)
-        else:
+        elif box is not None:
             draw.rectangle(box, outline="#1769ce", width=3)
         for line in item.get("ocr_lines", []):
-            points = [tuple(p) for p in line["polygon"]]
-            draw.line(points + [points[0]], fill="#008344", width=2)
+            if line["polygon"]:
+                points = [tuple(p) for p in line["polygon"]]
+                draw.line(points + [points[0]], fill="#008344", width=2)
+        if box is None:
+            continue
         x, y = box[:2]
         # Numbered tags stay readable even for long or non-Latin OCR text.
         text = str(item["id"])

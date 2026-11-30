@@ -1,4 +1,5 @@
 """Analysis, geometry, and export regressions without neural-network weights."""
+import builtins
 import json
 from pathlib import Path
 import tempfile
@@ -10,7 +11,7 @@ from unittest.mock import Mock, patch
 import numpy as np
 from PIL import Image, ImageDraw
 
-from ocr_engine import AnalysisOptions, OCREngine, extracted_text, geometry_regions, load_image, save_outputs
+from ocr_engine import AnalysisOptions, OCREngine, annotate_image, extracted_text, geometry_regions, load_image, save_outputs
 
 
 class FakeReader:
@@ -67,27 +68,29 @@ class AnalysisTests(unittest.TestCase):
         self.assertIsNone(result["detections"][0]["confidence"])
         self.assertIsNone(result["detections"][0]["ocr_lines"][0]["confidence"])
 
-    def test_large_geometry_regions_share_one_image_budget(self):
-        engine = OCREngine()
-        reader = FakeReader(confidence=None)
-        reader.supports_deadline = True
+    def test_vision_geometry_regions_share_one_image_budget(self):
         region = {"label": "rectangle", "confidence": None, "box_xyxy": [0, 0, 10, 10],
                   "polygon": [[0, 0], [10, 0], [10, 10], [0, 10]]}
-        with patch.object(engine, "_get_reader", return_value=reader), patch(
-            "ocr_engine.geometry_regions", return_value=[region, region]
-        ), patch("ocr_engine.time.monotonic", side_effect=[100.0, 101.0, 105.0]):
-            engine.analyze(Image.new("RGB", (20, 20)), AnalysisOptions(mode="rectangles", ocr_profile="large", large_max_seconds=10))
-        self.assertEqual([kwargs["timeout"] for kwargs in reader.kwargs], [9.0, 5.0])
+        for profile in ("qwen", "large"):
+            with self.subTest(profile=profile):
+                engine = OCREngine()
+                reader = FakeReader(confidence=None)
+                reader.supports_deadline = True
+                with patch.object(engine, "_get_reader", return_value=reader), patch(
+                    "ocr_engine.geometry_regions", return_value=[region, region]
+                ), patch("ocr_engine.time.monotonic", side_effect=[100.0, 101.0, 105.0]):
+                    engine.analyze(Image.new("RGB", (20, 20)), AnalysisOptions(mode="rectangles", ocr_profile=profile, large_max_seconds=10))
+                self.assertEqual([kwargs["timeout"] for kwargs in reader.kwargs], [9.0, 5.0])
 
-    def test_large_timeout_releases_the_reader_and_records_timing(self):
+    def test_qwen_timeout_releases_the_reader_and_records_timing(self):
         engine = OCREngine()
         reader = FakeReader()
         reader.readtext = Mock(side_effect=TimeoutError("budget exceeded"))
         engine._reader = reader
-        engine._reader_key = ("large", ("en",), "auto")
+        engine._reader_key = ("qwen", ("en",), "auto")
         with patch.object(engine, "_get_reader", return_value=reader):
             with self.assertRaises(TimeoutError):
-                engine.analyze(Image.new("RGB", (20, 20)), AnalysisOptions(ocr_profile="large"))
+                engine.analyze(Image.new("RGB", (20, 20)), AnalysisOptions(ocr_profile="qwen"))
         reader.close.assert_called_once_with()
         self.assertIsNone(engine._reader)
         self.assertGreaterEqual(engine.last_timing["total_seconds"], engine.last_timing["analysis_seconds"])
@@ -97,11 +100,12 @@ class AnalysisTests(unittest.TestCase):
         reader = FakeReader()
         factory = Mock(return_value=reader)
         times = [10.0, 12.0, 12.0, 15.0, 20.0, 20.1, 20.1, 22.1]
-        with patch.dict(sys.modules, {"ocr_readers": SimpleNamespace(IndustrialOCRReader=factory)}), patch(
+        options = AnalysisOptions(ocr_profile="qwen")
+        with patch.dict(sys.modules, {"qwen_ocr": SimpleNamespace(QwenOCRReader=factory)}), patch(
             "ocr_engine.time.perf_counter", side_effect=times
         ):
-            cold = engine.analyze(Image.new("RGB", (20, 20)), AnalysisOptions())
-            warm = engine.analyze(Image.new("RGB", (20, 20)), AnalysisOptions())
+            cold = engine.analyze(Image.new("RGB", (20, 20)), options)
+            warm = engine.analyze(Image.new("RGB", (20, 20)), options)
         factory.assert_called_once_with()
         self.assertFalse(cold["timing"]["model_reused"])
         self.assertEqual(cold["timing"]["model_setup_seconds"], 2.0)
@@ -116,14 +120,14 @@ class AnalysisTests(unittest.TestCase):
 
     def test_switching_ocr_profiles_closes_previous_reader(self):
         engine = OCREngine()
-        enhanced, large = FakeReader(), FakeReader(confidence=None)
+        qwen, large = FakeReader(), FakeReader(confidence=None)
         with patch.dict(sys.modules, {
-            "ocr_readers": SimpleNamespace(IndustrialOCRReader=Mock(return_value=enhanced)),
+            "qwen_ocr": SimpleNamespace(QwenOCRReader=Mock(return_value=qwen)),
             "large_ocr": SimpleNamespace(LargeOCRReader=Mock(return_value=large)),
         }):
-            engine._get_reader(AnalysisOptions())
+            engine._get_reader(AnalysisOptions(ocr_profile="qwen"))
             engine._get_reader(AnalysisOptions(ocr_profile="large"))
-        enhanced.close.assert_called_once_with()
+        qwen.close.assert_called_once_with()
         self.assertIs(engine._reader, large)
         engine.close()
         large.close.assert_called_once_with()
@@ -136,6 +140,39 @@ class AnalysisTests(unittest.TestCase):
             result = engine.analyze(Image.new("RGB", (50, 50), "white"), AnalysisOptions())
         self.assertEqual(result["detections"], [])
         self.assertEqual(extracted_text(result), "")
+
+    def test_qwen_exports_text_even_when_box_is_unavailable(self):
+        image = Image.new("RGB", (20, 20), "white")
+        reader = Mock()
+        reader.readtext.return_value = [(None, "AB12", None)]
+        reader.last_details = {"unlocalized_text_lines": 1}
+        engine = OCREngine()
+        with patch.object(engine, "_get_reader", return_value=reader):
+            result = engine.analyze(image, AnalysisOptions(ocr_profile="qwen"))
+        self.assertEqual(extracted_text(result), "AB12")
+        self.assertIsNone(result["detections"][0]["box_xyxy"])
+        self.assertIn("without usable coordinates", result["warnings"][0])
+        self.assertEqual(annotate_image(image, result["detections"]).tobytes(), image.tobytes())
+
+    def test_baseline_configures_tls_before_importing_easyocr(self):
+        order = []
+        reader = Mock()
+        original_import = builtins.__import__
+
+        def guarded_import(name, *args, **kwargs):
+            if name == "easyocr":
+                self.assertEqual(order, ["tls"])
+                order.append("easyocr_import")
+            return original_import(name, *args, **kwargs)
+
+        factory = Mock(return_value=reader)
+        with patch.dict(sys.modules, {"easyocr": SimpleNamespace(Reader=factory)}), patch(
+            "ocr_engine.configure_tls", side_effect=lambda: order.append("tls")
+        ), patch("ocr_engine.select_device", return_value="cpu"), patch(
+            "builtins.__import__", side_effect=guarded_import
+        ):
+            self.assertIs(OCREngine()._get_reader(AnalysisOptions(device="cpu")), reader)
+        factory.assert_called_once_with(["en"], gpu=False)
 
     def test_invalid_large_budget_is_rejected_before_model_loading(self):
         with self.assertRaises(ValueError):

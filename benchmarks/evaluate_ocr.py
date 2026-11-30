@@ -15,7 +15,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import importlib.metadata
-import inspect
 import json
 import platform
 import sys
@@ -92,12 +91,22 @@ def load_cases(labels_path: str | Path, images_directory: str | Path) -> list[Be
         raise ValueError(f"Images directory does not exist: {images_directory}")
     labels = []
     seen = set()
-    for line_number, line in enumerate(labels_path.read_text(encoding="utf-8-sig").splitlines(), 1):
+    rows = labels_path.read_text(encoding="utf-8-sig").splitlines()
+    header = next((index for index, line in enumerate(rows) if line.strip()), None)
+    categorized = header is not None and [col.strip() for col in rows[header].split(";")] == [
+        "File Name", "Category", "Label (Human)"
+    ]
+    column_count = 3 if categorized else 2
+    for index, line in enumerate(rows):
+        line_number = index + 1
         if not line.strip():
             continue
-        if ";" not in line:
-            raise ValueError(f"Label line {line_number} must contain 'image_id; transcription'.")
-        image_id, reference = (part.strip() for part in line.split(";", 1))
+        if categorized and index == header:
+            continue
+        columns = line.split(";", column_count - 1)
+        if len(columns) != column_count:
+            raise ValueError(f"Label line {line_number} must contain an image ID and transcription.")
+        image_id, reference = columns[0].strip(), columns[-1].strip()
         if not image_id or not reference:
             raise ValueError(f"Label line {line_number} has an empty image ID or transcription.")
         if "/" in image_id or "\\" in image_id:
@@ -205,7 +214,7 @@ def file_sha256(path: Path) -> str:
 def environment_info() -> dict[str, Any]:
     packages = {}
     for package in (
-        "easyocr", "rapidocr", "onnxruntime", "torch", "torchvision", "numpy",
+        "easyocr", "torch", "torchvision", "numpy",
         "opencv-python-headless", "opencv-python", "Pillow", "transformers", "truststore", "huggingface-hub", "requests", "certifi",
     ):
         try:
@@ -213,7 +222,7 @@ def environment_info() -> dict[str, Any]:
         except importlib.metadata.PackageNotFoundError:
             packages[package] = None
     source_hashes = {name: file_sha256(ROOT / name) for name in (
-        "ocr_engine.py", "ocr_readers.py", "ocr_model_assets.py", "large_ocr.py", "ocr_profiles.py", "ocr_comparison.py", "ocr_network.py",
+        "ocr_engine.py", "qwen_ocr.py", "large_ocr.py", "ocr_profiles.py", "ocr_comparison.py", "ocr_network.py",
     )}
     return {
         "python": sys.version,
@@ -226,12 +235,7 @@ def environment_info() -> dict[str, Any]:
 
 def build_options(profile: str, device: str, languages: tuple[str, ...]):
     from ocr_engine import AnalysisOptions
-    kwargs: dict[str, Any] = {"mode": "all", "device": device, "languages": languages}
-    if "ocr_profile" in inspect.signature(AnalysisOptions).parameters:
-        kwargs["ocr_profile"] = profile
-    elif profile != "baseline":
-        raise ValueError("This backend does not yet support the enhanced OCR profile.")
-    options = AnalysisOptions(**kwargs)
+    options = AnalysisOptions(mode="all", device=device, languages=languages, ocr_profile=profile)
     options.validate()
     return options
 
@@ -240,8 +244,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     from ocr_profiles import OCR_PROFILES, PROFILE_LABELS
     parser.add_argument("--profile", choices=OCR_PROFILES, default="baseline")
-    parser.add_argument("--large-max-seconds", type=float, default=120)
-    parser.add_argument("--labels", type=Path, default=ROOT / "sample_images" / "id_img_labels.txt")
+    parser.add_argument("--large-max-seconds", type=float, default=120, help="Per-image limit for Qwen3-VL and Florence-2.")
+    parser.add_argument("--labels", type=Path, default=ROOT / "labels" / "ocr_labels.txt")
     parser.add_argument("--images", type=Path, default=ROOT / "sample_images")
     parser.add_argument("--output", type=Path, help="JSON report path (default: benchmarks/results/<profile>.json)")
     parser.add_argument("--device", choices=("cpu", "auto", "cuda"), default="cpu")

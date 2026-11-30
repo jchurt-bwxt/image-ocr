@@ -6,6 +6,11 @@ import runpy
 import sys
 
 def main(entrypoint=None):
+    if any(
+        arg == "--profile=qwen" or arg == "--profile" and sys.argv[index + 1:index + 2] == ["qwen"]
+        for index, arg in enumerate(sys.argv[1:], 1)
+    ):
+        raise SystemExit("Use benchmarks/evaluate_ocr.py for Qwen. Qwen uses a local loopback socket, which this runner blocks.")
     library = ctypes.util.find_library('seccomp') if sys.platform.startswith('linux') else None
     if not library:
         raise SystemExit('Offline evaluation requires Linux and libseccomp. Cache model weights first.')

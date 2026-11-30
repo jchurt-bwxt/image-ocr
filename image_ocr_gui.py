@@ -22,7 +22,7 @@ from ocr_engine import (
     save_outputs,
 )
 from ocr_comparison import run_model, save_comparison
-from ocr_profiles import OCR_PROFILES, PROFILE_LABELS
+from ocr_profiles import DEFAULT_OCR_PROFILE, OCR_PROFILES, PROFILE_LABELS, VISION_PROFILES
 
 
 MODES = {
@@ -50,7 +50,7 @@ class OCRApp:
         self.resize_job = None
 
         self.mode = tk.StringVar(value="All text in image")
-        self.ocr_profile = tk.StringVar(value=PROFILE_LABELS["enhanced"])
+        self.ocr_profile = tk.StringVar(value=PROFILE_LABELS[DEFAULT_OCR_PROFILE])
         self.large_budget = tk.StringVar(value="120")
         self.min_area = tk.StringVar(value="0.1")
         self.languages = tk.StringVar(value="en")
@@ -183,7 +183,7 @@ class OCRApp:
         ttk.Label(options, text="Min. shape area (%)").grid(row=1, column=2, sticky="w", padx=(0, 8), pady=(8, 0))
         self.area_entry = ttk.Entry(options, textvariable=self.min_area, width=9)
         self.area_entry.grid(row=1, column=3, sticky="w", pady=(8, 0))
-        ttk.Label(options, text="Large OCR limit (s)").grid(row=1, column=4, sticky="w", padx=(16, 8), pady=(8, 0))
+        ttk.Label(options, text="Vision OCR limit (s)").grid(row=1, column=4, sticky="w", padx=(16, 8), pady=(8, 0))
         self.budget_entry = ttk.Entry(options, textvariable=self.large_budget, width=9)
         self.budget_entry.grid(row=1, column=5, sticky="w", pady=(8, 0))
         ttk.Label(options, text="OCR model").grid(row=1, column=0, sticky="w", pady=(8, 0))
@@ -193,9 +193,9 @@ class OCRApp:
         self.profile_combo.grid(row=1, column=1, sticky="ew", padx=(0, 16), pady=(8, 0))
         ttk.Label(
             options,
-            text=("Enhanced and large OCR support English on CPU. Use baseline for other languages or CUDA. "
-                  "Compare all models uses English and auto/CPU. First-use downloads/loading are timed separately; "
-                  "the large model's limit applies only to image processing (maximum 120 s). Shape searches use visible outlines."),
+            text=("Qwen3-VL, Florence-2, and comparisons use English on CPU. "
+                  "Qwen3-VL needs a local model folder and llama.cpp (see README). "
+                  "The vision OCR limit applies after model startup."),
             wraplength=1100,
         ).grid(row=2, column=0, columnspan=6, sticky="w", pady=(8, 0))
 
@@ -514,19 +514,19 @@ class OCRApp:
         languages = tuple(code.strip() for code in self.languages.get().split(",") if code.strip())
         if not languages:
             raise ValueError("Enter at least one OCR language code, such as en.")
-        if (compare or profile != "baseline") and languages != ("en",):
+        if (compare or profile in VISION_PROFILES) and languages != ("en",):
             raise ValueError(
-                "Enhanced/large OCR and model comparison support English only. "
+                "Qwen3-VL, Florence-2, and model comparison are configured for English. "
                 "Set Languages to en or choose the baseline model for other languages."
             )
-        if (compare or profile != "baseline") and self.device.get() == "cuda":
-            raise ValueError("Enhanced/large OCR and model comparison use CPU. Choose auto/cpu, or baseline for CUDA OCR.")
+        if (compare or profile in VISION_PROFILES) and self.device.get() == "cuda":
+            raise ValueError("Qwen3-VL, Florence-2, and model comparison use CPU. Choose auto/cpu, or baseline for CUDA OCR.")
         area_ratio = float(self.min_area.get()) / 100 if mode in ("rectangles", "triangles") else 0.001
         if not 0 < area_ratio <= 1:
             raise ValueError("Minimum shape area must be greater than 0 and at most 100 percent.")
         budget = float(self.large_budget.get())
         if not 0 < budget <= 120:
-            raise ValueError("Large model processing limit must be greater than 0 and at most 120 seconds.")
+            raise ValueError("Vision model processing limit must be greater than 0 and at most 120 seconds.")
         options = AnalysisOptions(
             mode=mode, languages=languages, device=self.device.get(),
             min_area_ratio=area_ratio, ocr_profile=profile, large_max_seconds=budget,

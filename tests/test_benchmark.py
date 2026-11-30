@@ -80,6 +80,12 @@ class DatasetTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'No image found'):
             load_cases(self.labels, self.root)
 
+    def test_reads_current_repo_label_header_without_using_category_as_text(self):
+        self.labels.write_text("File Name;Category;Label (Human)\nocr_test_007;Engrave;65;432\n", encoding="utf-8")
+        image = self.root / "ocr_test_007.jpg"
+        image.touch()
+        self.assertEqual(load_cases(self.labels, self.root), [BenchmarkCase("ocr_test_007", "65;432", image)])
+
     def test_duplicate_casefolded_label_is_rejected(self):
         self.labels.write_text('ID_IMG1; AB12\nid_img1; CD34\n', encoding='utf-8')
         with self.assertRaisesRegex(ValueError, 'Duplicate image ID'):
@@ -101,12 +107,12 @@ class DatasetTests(unittest.TestCase):
 
 
 class EvaluationTests(unittest.TestCase):
-    def test_environment_records_both_backends_and_source_hashes(self):
+    def test_environment_records_current_backends_and_source_hashes(self):
         environment = environment_info()
-        self.assertIn('rapidocr', environment['packages'])
-        self.assertIn('onnxruntime', environment['packages'])
+        self.assertIn('easyocr', environment['packages'])
+        self.assertIn('transformers', environment['packages'])
         self.assertEqual(environment['ocr_engine_sha256'], environment['source_sha256']['ocr_engine.py'])
-        self.assertEqual(len(environment['source_sha256']['ocr_readers.py']), 64)
+        self.assertEqual(len(environment['source_sha256']['qwen_ocr.py']), 64)
 
     def test_runs_without_passing_labels_and_scores_failures(self):
         cases = [

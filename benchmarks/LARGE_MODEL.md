@@ -1,6 +1,6 @@
 # OCR model selection and CPU comparisons
 
-The application now offers three OCR choices and a **Compare all models** action. The object-prompt detection option has been removed from the GUI, CLI, and analysis backend. Rectangle/triangle search uses OpenCV; each OCR choice performs its own text localization and extraction.
+This page records the Florence-2 evaluation alongside the earlier EasyOCR and RapidOCR profiles. The [current model selector](../README.md#ocr-choices) includes Qwen3-VL, EasyOCR, and Florence-2.
 
 ## Larger model
 
@@ -18,7 +18,7 @@ The default **processing** deadline is 120 seconds per image. Users can lower it
 
 Model setup/download is tracked separately, included in total time, and has a separate 600-second limit. A first 1.54 GB download can take longer than two minutes. Download/load time cannot be interpreted as steady-state OCR speed. Loaded models are reused across images within a batch, and the previous model is released on switching.
 
-Peak Florence process memory in the isolated experiment was approximately 4.77 GiB. Additional memory is needed for the application and OS; 16 GB system RAM is recommended for the large choice. Memory pressure and other simultaneous inference jobs can strongly increase runtime. Comparisons run models sequentially. OpenCV preprocessing is limited to one thread; CPU PyTorch inference uses up to four, while the existing RapidOCR ONNX configuration uses two.
+Peak Florence process memory in the isolated experiment was approximately 4.77 GiB. Additional memory is needed for the application and OS; 16 GB system RAM is recommended for the Florence profile. Memory pressure and other simultaneous inference jobs can strongly increase runtime. Comparisons run models sequentially. The measurements used one OpenCV thread, up to four CPU PyTorch threads, and two RapidOCR ONNX Runtime threads.
 
 An i5 spans many CPU generations, core counts, and RAM configurations. These tests were not run on the user's i5. The deadline enforces a budget; it cannot guarantee successful completion within that budget on every machine. The interface's own measurements are the appropriate way to compare the user's hardware.
 
@@ -54,7 +54,7 @@ Total model-analysis time starts with a loaded image and includes model setup, p
 
 ## Reproduce
 
-Install the updated `requirements.txt`. After model weights are cached:
+For the original measurements, use [the snapshot with the original dataset and model options](https://github.com/jchurt-bwxt/image-ocr/tree/0a5818a27c3cc5d218c623709884c7c08785daee). Install its `requirements.txt` and cache its model weights first. For current benchmark commands see the [README](../README.md#validation-and-limitations).
 
 ```powershell
 python image_ocr_main.py sample_images/id_img1.jpg --compare-models --device cpu --output-dir comparison

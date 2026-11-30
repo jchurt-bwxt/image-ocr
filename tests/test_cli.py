@@ -11,7 +11,7 @@ import image_ocr_main as cli
 from ocr_profiles import OCR_PROFILES, PROFILE_LABELS
 
 
-def model_row(profile="enhanced", status="ok"):
+def model_row(profile="baseline", status="ok"):
     return {"profile": profile, "label": PROFILE_LABELS[profile], "status": status, "model_setup_seconds": 1,
             "analysis_seconds": 2, "total_seconds": 3, "model_reused": False, "text": "AB12" if status == "ok" else "",
             "payload": {"detections": []} if status == "ok" else None, "error": None if status == "ok" else "Processing limit reached"}
@@ -34,10 +34,17 @@ class EntryPointTests(unittest.TestCase):
         self.assertIn("startup 1.00 s, processing 2.00 s, total 3.00 s", output.getvalue())
         return run.call_args.args[1]
 
-    def test_image_defaults_to_all_text_enhanced(self):
+    def test_image_defaults_to_all_text_baseline(self):
         options = self.run_cli([])
         self.assertEqual(options.mode, "all")
-        self.assertEqual(options.ocr_profile, "enhanced")
+        self.assertEqual(options.ocr_profile, "baseline")
+
+    def test_qwen_profile_is_selectable_and_replaces_enhanced(self):
+        options = self.run_cli(["--ocr-profile", "qwen", "--large-max-seconds", "60"])
+        self.assertEqual(options.ocr_profile, "qwen")
+        self.assertEqual(options.large_max_seconds, 60)
+        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            cli.parse_args(["sample.png", "--ocr-profile", "enhanced"])
 
     def test_geometry_large_profile_and_budget_forwarded(self):
         options = self.run_cli(["--mode", "rectangles", "--ocr-profile", "large", "--large-max-seconds", "90"])
