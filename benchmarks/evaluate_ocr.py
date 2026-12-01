@@ -214,7 +214,7 @@ def file_sha256(path: Path) -> str:
 def environment_info() -> dict[str, Any]:
     packages = {}
     for package in (
-        "easyocr", "paddleocr", "paddlepaddle", "paddlex", "torch", "torchvision", "numpy",
+        "easyocr", "rapidocr", "onnxruntime", "paddleocr", "paddlepaddle", "paddlex", "torch", "torchvision", "numpy",
         "opencv-python-headless", "opencv-python", "Pillow", "transformers", "truststore", "huggingface-hub", "requests", "certifi",
     ):
         try:
@@ -222,7 +222,8 @@ def environment_info() -> dict[str, Any]:
         except importlib.metadata.PackageNotFoundError:
             packages[package] = None
     source_hashes = {name: file_sha256(ROOT / name) for name in (
-        "ocr_engine.py", "paddle_ocr.py", "large_ocr.py", "ocr_profiles.py", "ocr_comparison.py", "ocr_network.py",
+        "ocr_engine.py", "ocr_readers.py", "ocr_model_assets.py", "paddle_ocr.py", "large_ocr.py",
+        "ocr_profiles.py", "ocr_comparison.py", "ocr_network.py",
     )}
     return {
         "python": sys.version,
@@ -242,8 +243,9 @@ def build_options(profile: str, device: str, languages: tuple[str, ...]):
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    from ocr_profiles import OCR_PROFILES, PROFILE_LABELS
-    parser.add_argument("--profile", choices=OCR_PROFILES, default="baseline")
+    from ocr_profiles import OCR_PROFILES, PROFILE_LABELS, parse_profile
+    parser.add_argument("--profile", type=parse_profile, choices=OCR_PROFILES, default="baseline",
+                        help="OCR profile to evaluate. RapidOCR accepts enhanced or rapid.")
     parser.add_argument("--large-max-seconds", type=float, default=120, help="Per-image limit for Florence-2.")
     parser.add_argument("--labels", type=Path, default=ROOT / "labels" / "ocr_labels.txt")
     parser.add_argument("--images", type=Path, default=ROOT / "sample_images")

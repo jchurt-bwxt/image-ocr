@@ -1,6 +1,6 @@
 # OCR model selection and CPU comparisons
 
-This page records the Florence-2 evaluation alongside the earlier EasyOCR and RapidOCR profiles. The [current model selector](../README.md#ocr-choices) includes EasyOCR, Florence-2, and PaddleOCR.
+This page records the Florence-2 evaluation alongside the earlier EasyOCR and RapidOCR profiles. The [current model selector](../README.md#ocr-choices) includes EasyOCR, RapidOCR, Florence-2, and PaddleOCR.
 
 ## Larger model
 

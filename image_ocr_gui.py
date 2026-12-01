@@ -509,11 +509,11 @@ class OCRApp:
             raise ValueError("Enter at least one OCR language code, such as en.")
         if (compare or profile in CPU_PROFILES) and languages != ("en",):
             raise ValueError(
-                "PaddleOCR, Florence-2, and model comparison are configured for English. "
+                "RapidOCR, PaddleOCR, Florence-2, and model comparison are configured for English. "
                 "Set Languages to en or choose the baseline model for other languages."
             )
         if (compare or profile in CPU_PROFILES) and self.device.get() == "cuda":
-            raise ValueError("PaddleOCR, Florence-2, and model comparison use CPU. Choose auto/cpu, or baseline for CUDA OCR.")
+            raise ValueError("RapidOCR, PaddleOCR, Florence-2, and model comparison use CPU. Choose auto/cpu, or baseline for CUDA OCR.")
         area_ratio = float(self.min_area.get()) / 100 if mode in ("rectangles", "triangles") else 0.001
         if not 0 < area_ratio <= 1:
             raise ValueError("Minimum shape area must be greater than 0 and at most 100 percent.")

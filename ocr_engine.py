@@ -36,9 +36,9 @@ class AnalysisOptions:
         if self.ocr_profile not in OCR_PROFILES:
             raise ValueError(f"OCR profile must be one of {', '.join(OCR_PROFILES)}.")
         if self.ocr_profile in CPU_PROFILES and tuple(self.languages) != ("en",):
-            raise ValueError("PaddleOCR and Florence-2 are configured for English OCR. Choose baseline for other OCR languages.")
+            raise ValueError("RapidOCR, PaddleOCR, and Florence-2 are configured for English OCR. Choose baseline for other OCR languages.")
         if self.ocr_profile in CPU_PROFILES and self.device == "cuda":
-            raise ValueError("PaddleOCR and Florence-2 use CPU inference. Choose auto/cpu, or baseline for CUDA OCR.")
+            raise ValueError("RapidOCR, PaddleOCR, and Florence-2 use CPU inference. Choose auto/cpu, or baseline for CUDA OCR.")
         if self.mode not in MODES:
             raise ValueError(f"Choose an analysis mode from {', '.join(MODES)}.")
         if not 0 < self.min_area_ratio <= 1:
@@ -155,6 +155,9 @@ class OCREngine:
             elif options.ocr_profile == "paddle":
                 from paddle_ocr import PaddleOCRReader
                 reader = PaddleOCRReader()
+            elif options.ocr_profile == "enhanced":
+                from ocr_readers import IndustrialOCRReader
+                reader = IndustrialOCRReader()
             else:
                 configure_tls()
                 import easyocr

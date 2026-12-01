@@ -7,7 +7,7 @@ from pathlib import Path
 
 from ocr_engine import AnalysisOptions, MODES, OCREngine, load_image, save_outputs
 from ocr_comparison import compare_image, run_model, save_comparison
-from ocr_profiles import DEFAULT_OCR_PROFILE, OCR_PROFILES
+from ocr_profiles import DEFAULT_OCR_PROFILE, OCR_PROFILES, parse_profile
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -15,10 +15,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("image", type=Path, nargs="?", help="Image to analyze; omit to open the desktop UI.")
     parser.add_argument("--mode", choices=MODES, default="all", help="Search the whole image or inside OpenCV-detected rectangles/triangles.")
     parser.add_argument("--min-area-ratio", type=float, default=0.001, help="Minimum shape area as a fraction of image area.")
-    parser.add_argument("--ocr-profile", choices=OCR_PROFILES, default=DEFAULT_OCR_PROFILE, help="Select EasyOCR (baseline, default), Florence-2 (large), or PaddleOCR (paddle).")
+    parser.add_argument("--ocr-profile", type=parse_profile, choices=OCR_PROFILES, default=DEFAULT_OCR_PROFILE,
+                        help="Select EasyOCR (baseline, default), RapidOCR (enhanced or rapid), Florence-2 (large), or PaddleOCR (paddle).")
     parser.add_argument("--compare-models", action="store_true", help="Run all OCR models sequentially and export comparison.json plus model subfolders.")
     parser.add_argument("--large-max-seconds", type=float, default=120.0, help="Per-image Florence-2 processing limit (0 < seconds <= 120). Startup is timed separately.")
-    parser.add_argument("--languages", default="en", help="Comma-separated OCR language codes. Use en for PaddleOCR, Florence-2, and comparisons.")
+    parser.add_argument("--languages", default="en", help="Comma-separated OCR language codes. Use en for RapidOCR, PaddleOCR, Florence-2, and comparisons.")
     parser.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")
     parser.add_argument("--output-dir", type=Path, default=None)
     return parser.parse_args(argv)

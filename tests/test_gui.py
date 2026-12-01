@@ -170,10 +170,11 @@ class SettingsTests(unittest.TestCase):
             setattr(app, name, variable)
         return app
 
-    def test_only_geometry_modes_and_three_profiles(self):
+    def test_only_geometry_modes_and_four_profiles(self):
         self.assertEqual(set(MODES.values()), {"all", "rectangles", "triangles"})
-        self.assertEqual(tuple(OCR_PROFILES), ("baseline", "large", "paddle"))
+        self.assertEqual(tuple(OCR_PROFILES), ("baseline", "enhanced", "large", "paddle"))
         self.assertEqual(self.app()._options().ocr_profile, "baseline")
+        self.assertEqual(self.app("enhanced")._options().ocr_profile, "enhanced")
         self.assertEqual(self.app("paddle")._options().ocr_profile, "paddle")
         self.assertEqual(self.app("large")._options().large_max_seconds, 120)
 
@@ -182,8 +183,8 @@ class SettingsTests(unittest.TestCase):
         self.assertEqual(options.languages, ("en", "fr"))
         self.assertEqual(options.device, "cuda")
 
-    def test_paddle_florence_and_compare_require_english_cpu(self):
-        for profile in ("large", "paddle"):
+    def test_cpu_profiles_and_compare_require_english_cpu(self):
+        for profile in ("enhanced", "large", "paddle"):
             with self.subTest(profile=profile):
                 with self.assertRaisesRegex(ValueError, "baseline"):
                     self.app(profile, "fr")._options()

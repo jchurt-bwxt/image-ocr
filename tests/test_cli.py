@@ -42,10 +42,14 @@ class EntryPointTests(unittest.TestCase):
     def test_paddle_profile_is_selectable(self):
         self.assertEqual(self.run_cli(["--ocr-profile", "paddle"]).ocr_profile, "paddle")
 
-    def test_retired_profiles_are_rejected(self):
-        for profile in ("qwen", "enhanced"):
-            with self.subTest(profile=profile), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
-                cli.parse_args(["sample.png", "--ocr-profile", profile])
+    def test_rapidocr_profile_retains_its_historical_export_id(self):
+        for profile in ("rapid", "enhanced"):
+            with self.subTest(profile=profile):
+                self.assertEqual(self.run_cli(["--ocr-profile", profile]).ocr_profile, "enhanced")
+
+    def test_removed_qwen_profile_is_rejected(self):
+        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            cli.parse_args(["sample.png", "--ocr-profile", "qwen"])
 
     def test_geometry_large_profile_and_budget_forwarded(self):
         options = self.run_cli(["--mode", "rectangles", "--ocr-profile", "large", "--large-max-seconds", "90"])

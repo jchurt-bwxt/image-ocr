@@ -51,7 +51,7 @@ class ComparisonTests(unittest.TestCase):
         self.assertEqual(devices, ["cpu"] * len(OCR_PROFILES))
         rows = {row["profile"]: row for row in report["models"]}
         self.assertEqual({key: row["status"] for key, row in rows.items()},
-                         {"baseline": "error", "large": "ok", "paddle": "ok"})
+                         {"baseline": "error", "enhanced": "ok", "large": "ok", "paddle": "ok"})
         self.assertEqual(rows["paddle"]["text"], "paddle")
         self.assertIn("model files missing", rows["baseline"]["error"])
         self.assertIsNone(rows["baseline"]["payload"])
@@ -97,6 +97,7 @@ class ComparisonTests(unittest.TestCase):
             {"profile": "baseline", "status": "ok", "payload": baseline},
             {"profile": "paddle", "status": "error", "payload": None, "error": "model files missing"},
             {"profile": "large", "status": "ok", "payload": large},
+            {"profile": "enhanced", "status": "ok", "payload": payload("RapidOCR result")},
         ]}
         with tempfile.TemporaryDirectory() as directory:
             save_comparison(Image.new("RGB", (40, 30)), report, directory)
@@ -104,7 +105,7 @@ class ComparisonTests(unittest.TestCase):
             stored = json.loads((root / "comparison.json").read_text(encoding="utf-8"))
             self.assertEqual(stored["models"][1]["error"], "model files missing")
             self.assertFalse((root / "paddle").exists())
-            for profile, text in (("baseline", "small result"), ("large", "larger result")):
+            for profile, text in (("baseline", "small result"), ("large", "larger result"), ("enhanced", "RapidOCR result")):
                 self.assertTrue((root / profile / "annotated.png").is_file())
                 self.assertTrue((root / profile / "results.json").is_file())
                 self.assertEqual((root / profile / "text.txt").read_text(encoding="utf-8"), text)
@@ -114,7 +115,7 @@ class ComparisonTests(unittest.TestCase):
     def test_overwrite_removes_stale_successes_for_failed_and_skipped_models(self):
         image = Image.new("RGB", (40, 30))
         initial = {"models": [{"profile": profile, "status": "ok", "payload": payload("old " + profile)}
-                              for profile in (*OCR_PROFILES, "enhanced", "qwen")]}
+                              for profile in (*OCR_PROFILES, "qwen")]}
         updated = {"models": [
             {"profile": "baseline", "status": "ok", "payload": payload("new baseline")},
             {"profile": "paddle", "status": "error", "payload": None, "error": "model files missing"},
