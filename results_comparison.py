@@ -218,7 +218,7 @@ def evaluate(
     # Write Detailed CSV
     # --------------------------------------------------
 
-    detail_file = "ocr_evaluation_detail.csv"
+    detail_file = r".\results\ocr_evaluation_detail.csv"
 
     with open(
         detail_file,
@@ -300,7 +300,7 @@ def evaluate(
                 round(avg_total_time, 3),
         })
 
-    summary_file = "ocr_evaluation_summary.csv"
+    summary_file = r".\results\ocr_evaluation_summary.csv"
 
     with open(
         summary_file,
